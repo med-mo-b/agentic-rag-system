@@ -1,0 +1,229 @@
+version: '3.8'
+
+services:
+  # Message Broker - NATS with JetStream
+  nats:
+    image: nats:latest
+    container_name: nats
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    command: "--http_port 8222 --js"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - rag-network
+
+  # Vector Database
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    environment:
+      - QDRANT__SERVICE__GRPC_PORT=6334
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6333/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - rag-network
+
+  # LLM Inference Engine
+  vllm:
+    image: vllm/vllm-openai:latest
+    container_name: vllm
+    ports:
+      - "8000:8000"
+    volumes:
+      - models-cache:/root/.cache/huggingface
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN:-}
+    command: >
+      --model Qwen/Qwen2.5-7B-Instruct-AWQ
+      --quantization awq
+      --dtype auto
+      --max-model-len 4096
+      --gpu-memory-utilization 0.9
+      --port 8000
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - rag-network
+
+  # Redis for state management
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - rag-network
+
+  # File Monitor Service
+  file-monitor:
+    build:
+      context: ./services/file-monitor-service
+      dockerfile: Dockerfile
+    container_name: file-monitor
+    volumes:
+      - ${NAS_PATH:-./data/nas}:/data/nas:ro
+    environment:
+      - NATS_URL=nats://nats:4222
+      - WATCH_PATH=/data/nas
+      - POLL_INTERVAL=60
+      - LOG_LEVEL=INFO
+    depends_on:
+      nats:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # Ingestion Service
+  ingestion-service:
+    build:
+      context: ./services/ingestion-service
+      dockerfile: Dockerfile
+    container_name: ingestion-service
+    ports:
+      - "8001:8000"
+    volumes:
+      - ${NAS_PATH:-./data/nas}:/data/nas:ro
+    environment:
+      - NATS_URL=nats://nats:4222
+      - QDRANT_URL=http://qdrant:6333
+      - VLLM_URL=http://vllm:8000/v1
+      - CHUNK_SIZE=512
+      - CHUNK_OVERLAP=50
+      - COLLECTION_NAME=documents
+      - LOG_LEVEL=INFO
+    depends_on:
+      nats:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      vllm:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # RAG Agent Service
+  rag-agent:
+    build:
+      context: ./services/rag-agent-service
+      dockerfile: Dockerfile
+    container_name: rag-agent
+    ports:
+      - "8002:8000"
+    volumes:
+      - ${NAS_PATH:-./data/nas}:/data/nas
+    environment:
+      - NATS_URL=nats://nats:4222
+      - QDRANT_URL=http://qdrant:6333
+      - VLLM_URL=http://vllm:8000/v1
+      - COLLECTION_NAME=documents
+      - MAX_RETRIES=3
+      - LOG_LEVEL=INFO
+    depends_on:
+      nats:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      vllm:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # Task Orchestrator Service
+  task-orchestrator:
+    build:
+      context: ./services/task-orchestrator-service
+      dockerfile: Dockerfile
+    container_name: task-orchestrator
+    ports:
+      - "8003:8000"
+    environment:
+      - NATS_URL=nats://nats:4222
+      - REDIS_URL=redis://redis:6379
+      - LOG_LEVEL=INFO
+    depends_on:
+      nats:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    ports:
+      - "8080:8000"
+    environment:
+      - NATS_URL=nats://nats:4222
+      - INGESTION_SERVICE_URL=http://ingestion-service:8000
+      - RAG_AGENT_URL=http://rag-agent:8000
+      - ORCHESTRATOR_URL=http://task-orchestrator:8000
+      - LOG_LEVEL=INFO
+    depends_on:
+      - nats
+      - ingestion-service
+      - rag-agent
+      - task-orchestrator
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api-gateway
+    networks:
+      - rag-network
+
+networks:
+  rag-network:
+    driver: bridge
+
+volumes:
+  qdrant-data:
+  redis-data:
+  models-cache:
