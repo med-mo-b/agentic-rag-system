@@ -36,7 +36,7 @@ services:
     networks:
       - rag-network
 
-  # LLM Inference Engine
+  # LLM Inference Engine (Qwen2.5-7B-Instruct-AWQ)
   vllm:
     image: vllm/vllm-openai:latest
     container_name: vllm
@@ -51,8 +51,9 @@ services:
       --quantization awq
       --dtype auto
       --max-model-len 4096
-      --gpu-memory-utilization 0.9
+      --gpu-memory-utilization 0.5
       --port 8000
+      --trust-remote-code
     deploy:
       resources:
         reservations:
@@ -60,6 +61,42 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - rag-network
+
+  # Docling Server for Document Processing
+  docling:
+    image: ds4sd/docling-serve:latest
+    container_name: docling
+    ports:
+      - "5000:5000"
+    environment:
+      - DOCLING_WORKERS=2
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - rag-network
+
+  # Embedding Service (sentence-transformers on CPU)
+  embedding-service:
+    build:
+      context: ./services/embedding-service
+      dockerfile: Dockerfile
+    container_name: embedding-service
+    ports:
+      - "8004:8000"
+    environment:
+      - MODEL_NAME=${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+      - DEVICE=cpu
+      - LOG_LEVEL=INFO
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
@@ -118,9 +155,8 @@ services:
     environment:
       - NATS_URL=nats://nats:4222
       - QDRANT_URL=http://qdrant:6333
-      - VLLM_URL=http://vllm:8000/v1
-      - CHUNK_SIZE=512
-      - CHUNK_OVERLAP=50
+      - DOCLING_URL=http://docling:5000
+      - EMBEDDING_URL=http://embedding-service:8000
       - COLLECTION_NAME=documents
       - LOG_LEVEL=INFO
     depends_on:
@@ -128,7 +164,9 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_healthy
-      vllm:
+      docling:
+        condition: service_healthy
+      embedding-service:
         condition: service_healthy
     restart: unless-stopped
     networks:
@@ -148,6 +186,7 @@ services:
       - NATS_URL=nats://nats:4222
       - QDRANT_URL=http://qdrant:6333
       - VLLM_URL=http://vllm:8000/v1
+      - EMBEDDING_URL=http://embedding-service:8000
       - COLLECTION_NAME=documents
       - MAX_RETRIES=3
       - LOG_LEVEL=INFO
@@ -157,6 +196,8 @@ services:
       qdrant:
         condition: service_healthy
       vllm:
+        condition: service_healthy
+      embedding-service:
         condition: service_healthy
     restart: unless-stopped
     networks:

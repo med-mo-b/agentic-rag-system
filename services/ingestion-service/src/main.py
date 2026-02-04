@@ -1,5 +1,5 @@
 """
-Ingestion Service - Processes files, chunks them, and stores embeddings in Qdrant
+Ingestion Service - Processes files using Docling and stores embeddings in Qdrant
 """
 import asyncio
 import logging
@@ -9,9 +9,8 @@ from fastapi import FastAPI, HTTPException
 from faststream.nats import NatsBroker
 
 from .config import settings
-from .schemas import FileDetectedEvent, IngestionRequest, IngestionResponse
-from .services.file_processor import FileProcessor
-from .services.chunking_service import ChunkingService
+from .schemas import FileDetectedEvent, IngestionRequest, IngestionResponse, DocumentChunk
+from .services.docling_processor import DoclingFileProcessor
 from .services.embedding_service import EmbeddingService
 from .clients.qdrant_client import QdrantClientWrapper
 
@@ -24,12 +23,8 @@ logger = logging.getLogger(__name__)
 
 # Initialize components
 broker = NatsBroker(settings.NATS_URL)
-file_processor = FileProcessor()
-chunking_service = ChunkingService(
-    chunk_size=settings.CHUNK_SIZE,
-    chunk_overlap=settings.CHUNK_OVERLAP
-)
-embedding_service = EmbeddingService(vllm_url=settings.VLLM_URL)
+docling_processor = DoclingFileProcessor(docling_url=settings.DOCLING_URL)
+embedding_service = EmbeddingService(embedding_url=settings.EMBEDDING_URL)
 qdrant_client = QdrantClientWrapper(
     url=settings.QDRANT_URL,
     collection_name=settings.COLLECTION_NAME
@@ -43,6 +38,19 @@ async def lifespan(app: FastAPI):
     logger.info("Starting Ingestion Service")
     await broker.start()
     await qdrant_client.initialize()
+    
+    # Check connections
+    if await docling_processor.check_connection():
+        logger.info("✓ Docling server connected")
+    else:
+        logger.warning("✗ Docling server not reachable")
+    
+    if await embedding_service.check_connection():
+        embedding_info = await embedding_service.get_info()
+        logger.info(f"✓ Embedding service connected: {embedding_info.get('model', 'unknown')}")
+    else:
+        logger.warning("✗ Embedding service not reachable")
+    
     logger.info("Ingestion Service started successfully")
     
     yield
@@ -50,12 +58,14 @@ async def lifespan(app: FastAPI):
     # Shutdown
     logger.info("Shutting down Ingestion Service")
     await broker.close()
+    await docling_processor.close()
+    await embedding_service.close()
     logger.info("Ingestion Service stopped")
 
 
 app = FastAPI(
     title="Ingestion Service",
-    description="Processes and ingests documents into the RAG system",
+    description="Processes and ingests documents using Docling and stores in Qdrant",
     version="0.1.0",
     lifespan=lifespan
 )
@@ -83,7 +93,7 @@ async def handle_file_detected(message: str):
         logger.error(f"Error processing file event: {e}", exc_info=True)
         # Publish error event
         await broker.publish(
-            f'{{"error": "{str(e)}", "file": "{event.file_name}"}}',
+            f'{{"error": "{str(e)}", "file": "{event.file_name if "event" in locals() else "unknown"}"}}',
             subject="file.ingestion.error"
         )
 
@@ -91,25 +101,30 @@ async def handle_file_detected(message: str):
 async def process_file(file_path: str) -> IngestionResponse:
     """Process a single file through the ingestion pipeline"""
     try:
-        # Step 1: Extract text from file
-        logger.debug(f"Extracting text from: {file_path}")
-        text_content = await file_processor.extract_text(file_path)
+        # Step 1: Process with Docling (extraction + hybrid chunking)
+        logger.debug(f"Processing with Docling: {file_path}")
+        full_text, chunks_data = await docling_processor.extract_text_and_chunks(file_path)
         
-        if not text_content:
-            raise ValueError(f"No text content extracted from {file_path}")
-        
-        # Step 2: Chunk the text
-        logger.debug(f"Chunking text from: {file_path}")
-        chunks = chunking_service.chunk_text(text_content, metadata={"source": file_path})
-        
-        if not chunks:
+        if not chunks_data:
             raise ValueError(f"No chunks created from {file_path}")
+        
+        # Step 2: Convert to DocumentChunk objects
+        chunks = [
+            DocumentChunk(
+                text=chunk['text'],
+                metadata=chunk['metadata'],
+                chunk_id=f"{file_path}-chunk-{chunk['metadata']['chunk_index']}"
+            )
+            for chunk in chunks_data
+        ]
         
         # Step 3: Generate embeddings
         logger.debug(f"Generating embeddings for {len(chunks)} chunks")
-        embeddings = await embedding_service.generate_embeddings(
-            [chunk.text for chunk in chunks]
-        )
+        chunk_texts = [chunk.text for chunk in chunks]
+        embeddings = await embedding_service.generate_embeddings(chunk_texts)
+        
+        if len(embeddings) != len(chunks):
+            raise ValueError(f"Embedding count mismatch: {len(embeddings)} != {len(chunks)}")
         
         # Step 4: Store in Qdrant
         logger.debug(f"Storing {len(chunks)} chunks in Qdrant")
@@ -160,14 +175,21 @@ async def health_check():
         "status": "healthy",
         "service": "ingestion-service",
         "qdrant_connected": await qdrant_client.check_connection(),
-        "vllm_connected": await embedding_service.check_connection()
+        "docling_connected": await docling_processor.check_connection(),
+        "embedding_connected": await embedding_service.check_connection()
     }
 
 
 @app.get("/stats")
 async def get_stats():
     """Get ingestion statistics"""
-    return await qdrant_client.get_collection_stats()
+    stats = await qdrant_client.get_collection_stats()
+    embedding_info = await embedding_service.get_info()
+    
+    return {
+        "qdrant": stats,
+        "embedding_model": embedding_info
+    }
 
 
 if __name__ == "__main__":

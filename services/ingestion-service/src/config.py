@@ -8,12 +8,11 @@ class Settings(BaseSettings):
     """Service configuration"""
     NATS_URL: str = "nats://localhost:4222"
     QDRANT_URL: str = "http://localhost:6333"
-    VLLM_URL: str = "http://localhost:8000/v1"
+    DOCLING_URL: str = "http://localhost:5000"
+    EMBEDDING_URL: str = "http://localhost:8004"
     COLLECTION_NAME: str = "documents"
-    CHUNK_SIZE: int = 512
-    CHUNK_OVERLAP: int = 50
     LOG_LEVEL: str = "INFO"
-    VECTOR_SIZE: int = 4096  # Qwen2.5-7B embedding size
+    VECTOR_SIZE: int = 384  # bge-small-en-v1.5 dimension
     
     class Config:
         env_file = ".env"
