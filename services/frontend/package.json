@@ -1,0 +1,23 @@
+{
+  "name": "rag-frontend",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --watch src/main.tsx",
+    "build": "bun build ./src/main.tsx --outdir ./dist --target browser --minify && cp index.prod.html dist/index.html",
+    "preview": "bun run server.ts"
+  },
+  "dependencies": {
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0",
+    "@tanstack/react-query": "^5.28.0",
+    "pdfjs-dist": "^3.11.174",
+    "react-dropzone": "^14.2.3",
+    "axios": "^1.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "typescript": "^5.4.0"
+  }
+}

@@ -5,31 +5,49 @@ import logging
 import os
 import shutil
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import List, TYPE_CHECKING
 
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from ..schemas import FileOrganizationResponse, FileOperation
+from ..utils.prompt_loader import prompt_loader
 from .rag_agent import RAGAgent
 
+if TYPE_CHECKING:
+    from ..services.llm_service import LLMService
+
 logger = logging.getLogger(__name__)
+
+ALLOWED_CATEGORIES = frozenset({
+    "financial", "reports", "contracts", "correspondence",
+    "technical", "presentations", "general",
+})
 
 
 class FileOrganizerAgent:
     """Agent for organizing files based on content analysis"""
-    
-    def __init__(self, rag_agent: RAGAgent, base_path: str):
+
+    def __init__(
+        self,
+        rag_agent: RAGAgent,
+        base_path: str,
+        llm_service: "LLMService",
+    ):
         """
         Initialize the File Organizer Agent
-        
+
         Args:
             rag_agent: RAG agent for content analysis
             base_path: Base path for file operations
+            llm_service: LLM service for organizer prompt (category determination)
         """
         self.rag_agent = rag_agent
         self.base_path = Path(base_path)
-        
-        logger.info(f"File Organizer Agent initialized with base path: {base_path}")
+        self.llm_service = llm_service
+
+        logger.info(
+            "File Organizer Agent initialized with base path: %s", base_path
+        )
     
     @retry(
         stop=stop_after_attempt(3),
@@ -131,8 +149,10 @@ class FileOrganizerAgent:
                 query = f"What is the main topic and category of the file: {file_path.name}?"
                 response = await self.rag_agent.query(query, top_k=1)
                 
-                # Determine destination based on analysis
-                category = self._extract_category(response.answer)
+                # Determine category via LLM (organizer.yaml) or keyword fallback
+                category = await self._determine_category_with_llm(
+                    file_path.name, response.answer
+                )
                 destination = self._get_destination_path(file_path, category)
                 
                 operation = FileOperation(
@@ -203,7 +223,32 @@ class FileOrganizerAgent:
                 continue
         
         return operations
-    
+
+    async def _determine_category_with_llm(
+        self, filename: str, analysis: str
+    ) -> str:
+        """Use organizer.yaml + LLM to determine file category."""
+        try:
+            prompt_template = prompt_loader.load(
+                "agents", "organizer"
+            )
+            messages = prompt_template.format_messages(
+                filename=filename, analysis=analysis
+            )
+            llm = self.llm_service.get_langchain_llm()
+            response = await llm.ainvoke(messages)
+            raw = (response.content or "").strip().lower()
+            # Map to allowed category: first word or first line
+            first_token = raw.split()[0] if raw else ""
+            if first_token in ALLOWED_CATEGORIES:
+                return first_token
+            for cat in ALLOWED_CATEGORIES:
+                if cat in raw:
+                    return cat
+        except Exception as e:
+            logger.warning("LLM category determination failed: %s", e)
+        return self._extract_category(analysis)
+
     def _extract_category(self, analysis: str) -> str:
         """Extract category from analysis text"""
         # Simple keyword-based extraction

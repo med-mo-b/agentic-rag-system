@@ -4,7 +4,7 @@ LLM Service - Handles interactions with the vLLM model
 import logging
 from typing import List, Optional
 import httpx
-from langchain_community.llms import VLLMOpenAI
+from langchain_community.llms.vllm import VLLMOpenAI
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from ..config import settings
@@ -31,9 +31,9 @@ class LLMService:
     def get_langchain_llm(self):
         """Get a LangChain-compatible LLM instance"""
         return VLLMOpenAI(
-            openai_api_key="EMPTY",
-            openai_api_base=self.vllm_url,
-            model_name=self.model_name,
+            api_key="EMPTY",
+            base_url=self.vllm_url,
+            name=self.model_name,
             temperature=settings.TEMPERATURE,
             max_tokens=settings.MAX_TOKENS
         )

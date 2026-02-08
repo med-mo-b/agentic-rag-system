@@ -5,13 +5,13 @@ import logging
 from typing import Optional, Dict, Any, List
 
 from langchain.agents import AgentExecutor, create_react_agent
-from langchain.prompts import PromptTemplate
 from langchain.tools import Tool
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from ..schemas import QueryResponse, RetrievedDocument
 from ..services.retrieval_service import RetrievalService
 from ..services.llm_service import LLMService
+from ..utils.prompt_loader import prompt_loader
 
 logger = logging.getLogger(__name__)
 
@@ -63,33 +63,9 @@ class RAGAgent:
         )
         
         tools = [rag_tool, analysis_tool]
-        
-        # Create prompt template
-        prompt = PromptTemplate.from_template("""
-You are a helpful AI assistant with access to a document knowledge base.
-Your goal is to answer user questions accurately using the available tools.
 
-You have access to the following tools:
-{tools}
-
-Tool Names: {tool_names}
-
-Use the following format:
-
-Question: the input question you must answer
-Thought: you should always think about what to do
-Action: the action to take, should be one of [{tool_names}]
-Action Input: the input to the action
-Observation: the result of the action
-... (this Thought/Action/Action Input/Observation can repeat N times)
-Thought: I now know the final answer
-Final Answer: the final answer to the original input question
-
-Begin!
-
-Question: {input}
-Thought: {agent_scratchpad}
-""")
+        # Load ReAct prompt from src/prompts/agents/react.yaml (ChatPromptTemplate)
+        prompt = prompt_loader.load("agents", "react")
         
         # Create the agent
         llm = self.llm_service.get_langchain_llm()
@@ -157,23 +133,18 @@ Thought: {agent_scratchpad}
                 return f"Document '{document_id}' not found."
             
             doc = results[0]
-            
-            # Generate analysis using LLM
-            analysis_prompt = f"""
-Analyze the following document and provide key insights:
+            source = doc["metadata"].get("source", "unknown")
+            content = doc["text"]
 
-Document Source: {doc['metadata'].get('source', 'unknown')}
-Content:
-{doc['text']}
-
-Provide a concise analysis covering:
-1. Main topics
-2. Key information
-3. Relevance and context
-"""
-            
-            analysis = await self.llm_service.generate(analysis_prompt)
-            return analysis
+            prompt_template = prompt_loader.load(
+                "agents", "document_analysis"
+            )
+            messages = prompt_template.format_messages(
+                source=source, content=content
+            )
+            llm = self.llm_service.get_langchain_llm()
+            response = await llm.ainvoke(messages)
+            return (response.content or "").strip()
             
         except Exception as e:
             logger.error(f"Error analyzing document: {e}")
@@ -203,18 +174,31 @@ Provide a concise analysis covering:
         """
         try:
             logger.info(f"Processing RAG query: {query[:50]}...")
-            
-            # Retrieve relevant documents
+
+            # 1. Query rewriting: optimize user query for vector search
+            llm = self.llm_service.get_langchain_llm()
+            try:
+                rewrite_prompt = prompt_loader.load(
+                    "rag", "query_rewrite"
+                )
+                rewrite_msgs = rewrite_prompt.format_messages(query=query)
+                rewrite_response = await llm.ainvoke(rewrite_msgs)
+                optimized_query = (rewrite_response.content or "").strip()
+                if not optimized_query:
+                    optimized_query = query
+            except Exception as e:
+                logger.warning("Query rewrite failed, using original: %s", e)
+                optimized_query = query
+
+            # 2. Retrieve with optimized query
             retrieved_docs = await self.retrieval_service.retrieve(
-                query=query,
+                query=optimized_query,
                 top_k=top_k,
                 filters=filters
             )
-            
-            # Build context from retrieved documents
+
+            # 3. Build context and generate answer (answer refers to original query)
             context = self._build_context(retrieved_docs)
-            
-            # Generate answer using LLM
             answer = await self._generate_answer(query, context)
             
             # Calculate confidence (simple heuristic based on retrieval scores)
@@ -255,20 +239,14 @@ Provide a concise analysis covering:
         return "\n".join(context_parts)
     
     async def _generate_answer(self, query: str, context: str) -> str:
-        """Generate answer using LLM with retrieved context"""
-        
-        prompt = f"""Based on the following context, answer the question accurately and concisely.
-If the context doesn't contain relevant information, say so.
-
-Context:
-{context}
-
-Question: {query}
-
-Answer:"""
-        
-        answer = await self.llm_service.generate(prompt)
-        return answer
+        """Generate answer using LLM with retrieved context."""
+        prompt_template = prompt_loader.load("rag", "answer")
+        messages = prompt_template.format_messages(
+            context=context, query=query
+        )
+        llm = self.llm_service.get_langchain_llm()
+        response = await llm.ainvoke(messages)
+        return (response.content or "").strip()
     
     def _calculate_confidence(self, documents: List[Dict[str, Any]]) -> float:
         """Calculate confidence score based on retrieval results"""

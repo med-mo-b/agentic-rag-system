@@ -58,9 +58,10 @@ class DoclingFileProcessor:
             with open(file_path, 'rb') as f:
                 files = {'file': (path.name, f, self._get_mime_type(path.suffix))}
                 params = {
-                    'use_hybrid_chunker': str(use_hybrid_chunker).lower()
+                    "use_hybrid_chunker": str(use_hybrid_chunker).lower(),
+                    "return_layout": "true",
                 }
-                
+
                 response = await self.client.post(
                     f"{self.docling_url}/api/v1/convert",
                     files=files,
@@ -100,19 +101,19 @@ class DoclingFileProcessor:
         
         # Extract chunks from hybrid chunker
         chunks = []
-        if 'chunks' in result:
-            for idx, chunk_data in enumerate(result['chunks']):
-                chunk = {
-                    'text': chunk_data.get('text', ''),
-                    'metadata': {
-                        'source': file_path,
-                        'chunk_index': idx,
-                        'chunk_type': chunk_data.get('type', 'text'),
-                        'page': chunk_data.get('page'),
-                        'heading': chunk_data.get('heading'),
-                        **chunk_data.get('metadata', {})
-                    }
+        if "chunks" in result:
+            for idx, chunk_data in enumerate(result["chunks"]):
+                metadata = {
+                    "source": file_path,
+                    "chunk_index": idx,
+                    "chunk_type": chunk_data.get("type", "text"),
+                    "page": chunk_data.get("page"),
+                    "heading": chunk_data.get("heading"),
+                    **chunk_data.get("metadata", {}),
                 }
+                if chunk_data.get("bbox"):
+                    metadata["bbox"] = chunk_data["bbox"]
+                chunk = {"text": chunk_data.get("text", ""), "metadata": metadata}
                 chunks.append(chunk)
         else:
             # Fallback: create single chunk from full text

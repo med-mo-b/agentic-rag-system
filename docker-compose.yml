@@ -50,8 +50,9 @@ services:
       --model Qwen/Qwen2.5-7B-Instruct-AWQ
       --quantization awq
       --dtype auto
-      --max-model-len 4096
-      --gpu-memory-utilization 0.5
+      --max-model-len 3072
+      --gpu-memory-utilization 0.4
+      --kv-cache-dtype fp8
       --port 8000
       --trust-remote-code
     deploy:
@@ -85,23 +86,49 @@ services:
     networks:
       - rag-network
 
-  # Embedding Service (sentence-transformers on CPU)
+  # Embedding Service (vLLM with --task embed, OpenAI-compatible /v1/embeddings)
   embedding-service:
-    build:
-      context: ./services/embedding-service
-      dockerfile: Dockerfile
+    image: vllm/vllm-openai:latest
     container_name: embedding-service
     ports:
       - "8004:8000"
+    volumes:
+      - models-cache:/root/.cache/huggingface
     environment:
-      - MODEL_NAME=${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
-      - DEVICE=cpu
-      - LOG_LEVEL=INFO
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN:-}
+    command: >
+      --model intfloat/e5-mistral-7b-instruct
+      --task embed
+      --gpu-memory-utilization 0.3
+      --max-model-len 4096
+      --port 8000
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
       timeout: 10s
       retries: 3
+    networks:
+      - rag-network
+
+  # Model Manager (GPU memory coordination)
+  model-manager:
+    build:
+      context: ./services/model-manager-service
+      dockerfile: Dockerfile
+    container_name: model-manager
+    ports:
+      - "8100:8000"
+    environment:
+      - MAX_VRAM_MB=12288
+      - LLM_PERSISTENT=true
+      - LOG_LEVEL=INFO
     networks:
       - rag-network
 
@@ -232,6 +259,9 @@ services:
     container_name: api-gateway
     ports:
       - "8080:8000"
+    volumes:
+      - ${NAS_PATH:-./data/nas}:/data/nas:ro
+      - upload-data:/data/uploads
     environment:
       - NATS_URL=nats://nats:4222
       - INGESTION_SERVICE_URL=http://ingestion-service:8000
@@ -243,6 +273,23 @@ services:
       - ingestion-service
       - rag-agent
       - task-orchestrator
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # Frontend (Bun + React)
+  frontend:
+    build:
+      context: ./services/frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - API_GATEWAY_URL=http://api-gateway:8000
+      - NODE_ENV=production
+    depends_on:
+      - api-gateway
     restart: unless-stopped
     networks:
       - rag-network
@@ -268,3 +315,4 @@ volumes:
   qdrant-data:
   redis-data:
   models-cache:
+  upload-data:

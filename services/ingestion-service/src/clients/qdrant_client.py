@@ -186,6 +186,39 @@ class QdrantClientWrapper:
             logger.error(f"Error deleting chunks: {e}")
             raise
     
+    async def get_chunks_by_source(self, source: str) -> List[dict]:
+        """
+        Retrieve all chunks for a given source path (for chunk preview).
+        Returns list of {id, text, metadata} including page and bbox if present.
+        """
+        try:
+            results, _ = self.client.scroll(
+                collection_name=self.collection_name,
+                scroll_filter=models.Filter(
+                    must=[
+                        models.FieldCondition(
+                            key="metadata.source", match=models.MatchValue(value=source)
+                        )
+                    ]
+                ),
+                limit=10000,
+                with_payload=True,
+                with_vectors=False,
+            )
+            return [
+                {
+                    "id": str(p.id),
+                    "text": (p.payload or {}).get("text", ""),
+                    "metadata": (p.payload or {}).get("metadata", {}),
+                    "page": ((p.payload or {}).get("metadata") or {}).get("page"),
+                    "bbox": ((p.payload or {}).get("metadata") or {}).get("bbox"),
+                }
+                for p in results
+            ]
+        except Exception as e:
+            logger.error("Error getting chunks by source: %s", e)
+            raise
+
     async def get_collection_stats(self) -> dict:
         """Get collection statistics"""
         try:

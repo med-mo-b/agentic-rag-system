@@ -1,0 +1,10 @@
+[install]
+optional = true
+frozen-lockfile = true
+
+[install.cache]
+dir = "node_modules/.cache/bun"
+
+[build]
+target = "browser"
+outdir = "dist"

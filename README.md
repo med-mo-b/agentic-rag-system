@@ -2,7 +2,7 @@
 
 A production-ready, event-driven microservice architecture for an agentic Retrieval-Augmented Generation (RAG) system. This system automatically ingests documents from your NAS, creates a searchable knowledge base, and provides intelligent file organization capabilities.
 
-## 🎯 Features
+## Features
 
 - **Automatic Document Ingestion**: Monitors your NAS and automatically processes new files
 - **Vector Search**: Semantic search using Qdrant vector database
@@ -13,7 +13,7 @@ A production-ready, event-driven microservice architecture for an agentic Retrie
 - **LangChain Integration**: Powerful agentic capabilities with LangChain
 - **Retry Logic**: Built-in retry mechanisms with Tenacity for reliability
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 ┌─────────────┐
@@ -40,7 +40,7 @@ A production-ready, event-driven microservice architecture for an agentic Retrie
             └────────┘  └─────────┘
 ```
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
@@ -58,29 +58,55 @@ git clone <your-repo>
 cd agentic-rag-system
 ```
 
-2. **Configure environment variables**:
-```bash
-cp .env.example .env
-# Edit .env and set your NAS_PATH
-nano .env
-```
-
-3. **Set your NAS path** in `.env`:
+2. **Configure environment variables**: Create a `.env` file (or copy from `.env.example` if present) and set your NAS path:
 ```bash
 NAS_PATH=/path/to/your/nas
 ```
 
-4. **Start the system**:
+3. **Start the system**:
 ```bash
 docker-compose up -d
 ```
 
-5. **Check service health**:
+4. **Check service health**:
 ```bash
 curl http://localhost:8080/health
 ```
 
-## 📦 Services
+### Python dependencies (UV)
+
+Python services use [UV](https://docs.astral.sh/uv/) as the package manager. To regenerate lock files after changing dependencies, run in each service directory:
+
+```bash
+cd services/ingestion-service && uv lock
+cd services/rag-agent-service && uv lock
+cd services/api-gateway && uv lock
+cd services/file-monitor-service && uv lock
+cd services/task-orchestrator-service && uv lock
+cd services/model-manager-service && uv lock
+```
+
+## Project structure
+
+```
+agentic-rag-system/
+├── docker-compose.yml
+├── pyproject.toml
+├── docs/
+├── infrastructure/
+│   └── nginx/
+│       └── nginx.conf
+└── services/
+    ├── api-gateway/          (routers: file_management, health, proxy)
+    ├── file-monitor-service/
+    ├── frontend/             (Bun + React)
+    ├── ingestion-service/    (routers: chunks, health, ingestion)
+    ├── model-manager-service/
+    ├── rag-agent-service/    (routers: health, organization, query; prompts in prompts/)
+    └── task-orchestrator-service/
+```
+
+## Services
 
 ### 1. File Monitor Service
 - **Port**: N/A (background service)
@@ -89,7 +115,7 @@ curl http://localhost:8080/health
 
 ### 2. Ingestion Service
 - **Port**: 8001
-- **Function**: Processes files, chunks text, generates embeddings
+- **Function**: Processes files via Docling (document conversion), chunks text, generates embeddings (dedicated embedding service)
 - **API Endpoints**:
   - `POST /ingest` - Manually trigger file ingestion
   - `GET /health` - Health check
@@ -118,16 +144,31 @@ curl http://localhost:8080/health
   - `POST /api/query` - Query RAG system
   - `POST /api/ingest` - Trigger ingestion
   - `POST /api/organize-files` - Organize files
+  - `GET /api/files/` - List files (NAS + uploads)
+  - `POST /api/files/upload` - Upload file
+  - `POST /api/files/{id}/toggle` - Toggle ingestion
+  - `GET /api/files/{id}/chunks` - Chunk preview (with bbox)
+  - `GET /api/files/{id}/pdf` - Serve PDF for preview
   - `GET /health` - System health check
+
+### 6. Frontend (Bun + React)
+- **Port**: 3000
+- **Function**: Web UI for selective ingestion and chunk preview
+- Config: `infrastructure/nginx/nginx.conf` for reverse proxy
+
+### 7. Model Manager (optional)
+- **Port**: 8100
+- **Function**: GPU memory coordination; `GET /status`, `POST /models/{type}/load|unload`
 
 ### Infrastructure Services
 - **NATS**: Message broker (ports 4222, 8222)
 - **Qdrant**: Vector database (ports 6333, 6334)
-- **vLLM**: LLM inference (port 8000)
+- **Docling**: Document processing / PDF conversion (port 5000)
+- **vLLM**: LLM (port 8000), Embedding (port 8004, `--task embed`)
 - **Redis**: State management (port 6379)
-- **Nginx**: Reverse proxy (port 80)
+- **Nginx**: Reverse proxy (port 80); config at `infrastructure/nginx/nginx.conf`
 
-## 🔧 Usage Examples
+## Usage Examples
 
 ### Query the Knowledge Base
 
@@ -184,7 +225,7 @@ async def query_rag():
 asyncio.run(query_rag())
 ```
 
-## 📊 Monitoring
+## Monitoring
 
 ### View Logs
 
@@ -216,7 +257,7 @@ curl http://localhost:8002/stats | jq
 
 Access NATS monitoring at: http://localhost:8222
 
-## 🔄 Event Flow
+## Event Flow
 
 ### File Ingestion Flow
 ```
@@ -228,9 +269,9 @@ NATS
     ↓
 Ingestion Service (processes file)
     ↓
-- Extract text
-- Chunk document
-- Generate embeddings
+- Document conversion via Docling
+- Extract text / chunk document
+- Generate embeddings (embedding service)
 - Store in Qdrant
     ↓ [file.ingested]
 NATS
@@ -269,7 +310,7 @@ File Organizer Agent
 Return Operations Report
 ```
 
-## 🛠️ Configuration
+## Configuration
 
 ### Environment Variables
 
@@ -300,7 +341,7 @@ services:
             - capabilities: [gpu]
 ```
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 ### vLLM GPU Issues
 
@@ -345,7 +386,7 @@ docker-compose restart <service-name>
 docker-compose up -d --build <service-name>
 ```
 
-## 📈 Performance Optimization
+## Performance Optimization
 
 ### 1. Batch Processing
 For large document sets, consider increasing batch sizes in `ingestion-service/src/clients/qdrant_client.py`:
@@ -370,78 +411,10 @@ optimizers_config=models.OptimizersConfigDiff(
 )
 ```
 
-## 🔐 Security Considerations
+## Security Considerations
 
 1. **API Authentication**: Add authentication middleware to API Gateway
 2. **Network Isolation**: Use Docker networks to isolate services
 3. **Secrets Management**: Use Docker secrets or external vault
 4. **File Permissions**: Ensure proper permissions on NAS mount
 5. **Rate Limiting**: Add rate limiting to prevent abuse
-
-## 🧪 Testing
-
-### Unit Tests
-
-```bash
-# Run tests for a specific service
-cd services/ingestion-service
-poetry run pytest
-```
-
-### Integration Tests
-
-```bash
-# Test the complete flow
-./scripts/test_integration.sh
-```
-
-## 📚 Technology Stack
-
-- **FastAPI**: Modern web framework for APIs
-- **LangChain**: LLM application framework
-- **FastStream**: Async streaming and event-driven framework
-- **Qdrant**: Vector similarity search engine
-- **vLLM**: High-performance LLM inference
-- **NATS**: Cloud-native messaging system
-- **Redis**: In-memory data store
-- **Docker**: Containerization
-- **Poetry**: Python dependency management
-- **Tenacity**: Retry logic
-- **Nginx**: Reverse proxy
-
-## 🤝 Contributing
-
-Contributions are welcome! Please follow these steps:
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests
-5. Submit a pull request
-
-## 📝 License
-
-MIT License - see LICENSE file for details
-
-## 🙏 Acknowledgments
-
-- Anthropic for Claude
-- Qwen team for the LLM model
-- Qdrant team for the vector database
-- LangChain community
-
-## 📧 Support
-
-For issues and questions:
-- Open an issue on GitHub
-- Check the troubleshooting section
-- Review logs: `docker-compose logs -f`
-
----
-
-**Note**: This is a development/local setup. For production deployment, add:
-- SSL/TLS certificates
-- Proper authentication
-- Monitoring and alerting
-- Backup strategies
-- Horizontal scaling configuration

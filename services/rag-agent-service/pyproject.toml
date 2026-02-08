@@ -1,29 +1,39 @@
-[tool.poetry]
+[project]
 name = "rag-agent-service"
 version = "0.1.0"
 description = "RAG agent service with LangChain for agentic RAG system"
-authors = ["Your Name <your.email@example.com>"]
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.109.0",
+    "uvicorn[standard]>=0.27.0",
+    "faststream[nats]>=0.5.0",
+    "pydantic>=2.5.0",
+    "pydantic-settings>=2.1.0",
+    "langchain>=0.1.0",
+    "langchain-community>=0.0.20",
+    "qdrant-client>=1.7.0",
+    "httpx>=0.26.0",
+    "tenacity>=8.2.0",
+    "numpy>=1.26.0",
+    "pyyaml>=6.0.1",
+    "langchain-core>=1.2.9",
+]
 
-[tool.poetry.dependencies]
-python = "^3.11"
-fastapi = "^0.109.0"
-uvicorn = {extras = ["standard"], version = "^0.27.0"}
-faststream = {extras = ["nats"], version = "^0.5.0"}
-pydantic = "^2.5.0"
-pydantic-settings = "^2.1.0"
-langchain = "^0.1.0"
-langchain-community = "^0.0.20"
-qdrant-client = "^1.7.0"
-httpx = "^0.26.0"
-tenacity = "^8.2.0"
-numpy = "^1.26.0"
-
-[tool.poetry.group.dev.dependencies]
-pytest = "^7.4.0"
-pytest-asyncio = "^0.21.0"
-black = "^23.12.0"
-ruff = "^0.1.0"
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "black>=23.12.0",
+    "ruff>=0.1.0",
+]
 
 [build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.pyright]
+venvPath = "../.."
+venv = ".venv"

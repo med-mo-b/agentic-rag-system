@@ -2,12 +2,12 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-RUN pip install poetry==1.7.1
+RUN pip install uv
 
 COPY pyproject.toml ./
-RUN poetry config virtualenvs.create false && poetry install --no-interaction --no-ansi --no-root
-
 COPY src/ ./src/
+
+RUN uv pip install --system -e .
 
 EXPOSE 8000
 

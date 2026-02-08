@@ -1,0 +1,5142 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+.gitignore
+docker-compose.yml
+docs/rag-agent-refactoring-plan.md
+infrastructure/nginx/nginx.conf
+pyproject.toml
+README.md
+services/api-gateway/Dockerfile
+services/api-gateway/pyproject.toml
+services/api-gateway/src/main.py
+services/api-gateway/src/routers/__init__.py
+services/api-gateway/src/routers/file_management.py
+services/api-gateway/src/routers/health.py
+services/api-gateway/src/routers/proxy.py
+services/file-monitor-service/Dockerfile
+services/file-monitor-service/pyproject.toml
+services/file-monitor-service/src/__init__.py
+services/file-monitor-service/src/config.py
+services/file-monitor-service/src/main.py
+services/file-monitor-service/src/publishers/__init__.py
+services/file-monitor-service/src/schemas.py
+services/file-monitor-service/src/watchers/__init__.py
+services/file-monitor-service/src/watchers/nas_watcher.py
+services/frontend/bunfig.toml
+services/frontend/Dockerfile
+services/frontend/index.html
+services/frontend/index.prod.html
+services/frontend/package.json
+services/frontend/server.ts
+services/frontend/src/App.tsx
+services/frontend/src/main.tsx
+services/frontend/src/utils/apiClient.ts
+services/frontend/tsconfig.json
+services/ingestion-service/Dockerfile
+services/ingestion-service/pyproject.toml
+services/ingestion-service/src/__init__.py
+services/ingestion-service/src/clients/__init__.py
+services/ingestion-service/src/clients/qdrant_client.py
+services/ingestion-service/src/clients/vllm_client.py
+services/ingestion-service/src/config.py
+services/ingestion-service/src/main.py
+services/ingestion-service/src/routers/__init__.py
+services/ingestion-service/src/routers/chunks.py
+services/ingestion-service/src/routers/health.py
+services/ingestion-service/src/routers/ingestion.py
+services/ingestion-service/src/schemas.py
+services/ingestion-service/src/schemas/__init__.py
+services/ingestion-service/src/services/__init__.py
+services/ingestion-service/src/services/chunking_service.py
+services/ingestion-service/src/services/docling_processor.py
+services/ingestion-service/src/services/embedding_service.py
+services/ingestion-service/src/services/file_processor.py
+services/ingestion-service/src/services/ingestion_orchestrator.py
+services/model-manager-service/Dockerfile
+services/model-manager-service/pyproject.toml
+services/model-manager-service/src/__init__.py
+services/model-manager-service/src/main.py
+services/rag-agent-service/Dockerfile
+services/rag-agent-service/pyproject.toml
+services/rag-agent-service/src/__init__.py
+services/rag-agent-service/src/agents/__init__.py
+services/rag-agent-service/src/agents/file_organizer_agent.py
+services/rag-agent-service/src/agents/rag_agent.py
+services/rag-agent-service/src/clients/__init__.py
+services/rag-agent-service/src/clients/qdrant_client.py
+services/rag-agent-service/src/config.py
+services/rag-agent-service/src/main.py
+services/rag-agent-service/src/prompts/agents/document_analysis.yaml
+services/rag-agent-service/src/prompts/agents/organizer.yaml
+services/rag-agent-service/src/prompts/agents/react.yaml
+services/rag-agent-service/src/prompts/rag/answer.yaml
+services/rag-agent-service/src/prompts/rag/query_rewrite.yaml
+services/rag-agent-service/src/routers/__init__.py
+services/rag-agent-service/src/routers/health.py
+services/rag-agent-service/src/routers/organization.py
+services/rag-agent-service/src/routers/query.py
+services/rag-agent-service/src/schemas.py
+services/rag-agent-service/src/schemas/__init__.py
+services/rag-agent-service/src/services/__init__.py
+services/rag-agent-service/src/services/llm_service.py
+services/rag-agent-service/src/services/retrieval_service.py
+services/rag-agent-service/src/utils/__init__.py
+services/rag-agent-service/src/utils/prompt_loader.py
+services/task-orchestrator-service/Dockerfile
+services/task-orchestrator-service/pyproject.toml
+services/task-orchestrator-service/src/main.py
+services/task-orchestrator-service/src/orchestrators/__init__.py
+services/task-orchestrator-service/src/state_manager.py
+services/task-orchestrator-service/src/workflows/__init__.py
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="docs/rag-agent-refactoring-plan.md">
+# Refactoring-Plan: rag_agent.py – YAML, @tool, Tool-Calling, Agent in query()
+
+Dieser Plan erweitert die [YAML + ChatPromptTemplate Migration](.cursor/plans) um die vier Tutorial-Best-Practices. Er beschreibt, wie das komplett überarbeitete `rag_agent.py` aussehen soll.
+
+---
+
+## Ausgangslage (Kurz)
+
+- **query() nutzt den Agenten nicht:** Feste Kette `retrieve` → `_build_context` → `_generate_answer`; `agent_executor` wird nie aufgerufen.
+- **ReAct:** Text-basiert; Qwen 2.5 Instruct via vLLM unterstützt **natives Tool Calling** – ReAct ist unnötig.
+- **Tools:** Manuelle `Tool(name=..., func=...)`; nur String-Rückgabe, keine Artifacts für die API.
+
+---
+
+## 1. YAML + ChatPromptTemplate
+
+- `react.yaml` mit `system` und `human` (Platzhalter für Tool-Calling-Agent: `input`, `agent_scratchpad`).
+- `PromptLoader.load_chat_prompt("agents", "react")` → `ChatPromptTemplate`.
+- PyYAML in pyproject.toml.
+
+---
+
+## 2. Tools auf @tool + Artifacts umstellen
+
+**Retrieval-Tool (Beispielstruktur):**
+
+```python
+from langchain_core.tools import tool
+
+# In der Klasse: Methode, die self nutzt; beim Erzeugen des Agenten als Tool wrappen
+async def _retrieve_context(self, query: str):
+    """Sucht in der Wissensdatenbank nach relevanten Dokumenten. Input: Suchanfrage."""
+    retrieved = await self.retrieval_service.retrieve(query, top_k=5)
+    content = "\n\n".join(
+        f"Source: {d['metadata'].get('source')}\nContent: {d['text'][:500]}..."
+        for d in retrieved
+    )
+    # Mit Artifact: Rückgabe (content, artifact) wenn response_format="content_and_artifact"
+    return content, retrieved  # artifact = rohe Docs für QueryResponse.retrieved_documents
+```
+
+- DocumentAnalysis ebenfalls als `@tool` (async), kann vorerst nur String zurückgeben.
+- **Artifacts in QueryResponse:** Aus `return_intermediate_steps` oder Callback die bei Tool-Aufrufen gesammelten Artifacts in `RetrievedDocument`-Liste überführen. Fallback: Nach Agent-Lauf eine zusätzliche Retrieval-Abfrage nur für die Response.
+
+---
+
+## 3. Tool-Calling-Agent statt ReAct
+
+- **Import:** `from langchain.agents import create_tool_calling_agent, AgentExecutor` (Pfad je nach LangChain-Version prüfen).
+- **Prompt:** `prompt = prompt_loader.load_chat_prompt("agents", "react")` – Inhalt von react.yaml ohne ReAct-Format (kein "Thought:", "Action:"), nur System/Human mit `input` und `agent_scratchpad`.
+- **Agent:** `agent = create_tool_calling_agent(llm, tools, prompt)`.
+- **Executor:** `AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=5, handle_parsing_errors=True, return_intermediate_steps=True)`.
+
+---
+
+## 4. query() nutzt den Agenten
+
+**Ablauf in query():**
+
+1. Eingabe für Agent: `{"input": query}` (evtl. `top_k`/`filters` mit übergeben oder in Tool-Parametern).
+2. `result = agent_executor.invoke({"input": query})` (oder `ainvoke` falls angeboten).
+3. **Antwort:** `answer = result["output"]` (oder vom Executor verwendeter Schlüssel).
+4. **retrieved_documents:** Aus Artifacts der Tool-Aufrufe (Retrieval-Tool) oder aus `result.get("intermediate_steps")` / Callback → in `RetrievedDocument`-Liste umwandeln.
+5. **confidence:** Aus den gesammelten Dokument-Scores berechnen (wie bisher).
+6. `return QueryResponse(query=query, answer=answer, retrieved_documents=..., confidence=...)`.
+
+**Hinweis:** Wenn der Executor synchron ist (`invoke`), in einer async `query()` ggf. `await asyncio.to_thread(agent_executor.invoke, ...)` nutzen, um den Event-Loop nicht zu blockieren; oder prüfen, ob es `ainvoke` gibt.
+
+---
+
+## 5. Optional: LangSmith
+
+In docker-compose für den rag-agent-service:
+
+```yaml
+environment:
+  - LANGCHAIN_TRACING_V2=true
+  - LANGCHAIN_API_KEY=dein_api_key
+  - LANGCHAIN_PROJECT=agentic-rag
+```
+
+Kein Code-Change.
+
+---
+
+## Ablauf (Überblick)
+
+```mermaid
+sequenceDiagram
+  participant Router as query router
+  participant RAGAgent as RAGAgent
+  participant Executor as AgentExecutor
+  participant Tools as Tools
+  participant LLM as vLLM_Qwen
+
+  Router->>RAGAgent: query(query, top_k, filters)
+  RAGAgent->>Executor: invoke(input query)
+  Executor->>LLM: ChatPromptTemplate
+  LLM-->>Executor: tool_calls
+  Executor->>Tools: retrieve(query)
+  Tools-->>Executor: content and artifact
+  Executor->>LLM: observation
+  LLM-->>Executor: final answer
+  Executor-->>RAGAgent: output and steps
+  RAGAgent->>RAGAgent: QueryResponse with retrieved_documents
+  RAGAgent-->>Router: QueryResponse
+```
+
+---
+
+## Betroffene Dateien
+
+| Aktion | Datei |
+|--------|--------|
+| Abhängigkeit | `services/rag-agent-service/pyproject.toml` (PyYAML; LangChain-Version prüfen) |
+| Neu | `services/rag-agent-service/src/prompts/agents/react.yaml` (Tool-Calling-Prompt) |
+| Erweitern | `services/rag-agent-service/src/utils/prompt_loader.py` (load_chat_prompt) |
+| Umstellen | `services/rag-agent-service/src/agents/rag_agent.py` (Tools, Agent, query) |
+| Optional | `react.txt` entfernen; docker-compose LangSmith |
+
+---
+
+## Was unverändert bleibt
+
+- **Qdrant, Docling, vLLM** – keine Änderung.
+- **document_analysis** und **rag/answer** – weiterhin `.txt` und `prompt_loader.load()` + `llm_service.generate()`.
+
+Wenn du möchtest, kann ich als Nächstes die konkrete Code-Implementierung (rag_agent.py, prompt_loader.py, react.yaml) Schritt für Schritt ausarbeiten.
+</file>
+
+<file path="infrastructure/nginx/nginx.conf">
+events {
+    worker_connections 1024;
+}
+
+http {
+    upstream api_gateway {
+        server api-gateway:8000;
+    }
+
+    server {
+        listen 80;
+        server_name localhost;
+
+        location / {
+            proxy_pass http://api_gateway;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            
+            # WebSocket support
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+            
+            # Timeouts
+            proxy_connect_timeout 300;
+            proxy_send_timeout 300;
+            proxy_read_timeout 300;
+        }
+
+        # Health check endpoint
+        location /health {
+            access_log off;
+            return 200 "healthy\n";
+            add_header Content-Type text/plain;
+        }
+    }
+}
+</file>
+
+<file path="services/api-gateway/src/routers/file_management.py">
+"""File management API for selective ingestion and chunk preview."""
+import logging
+import shutil
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException, Request, UploadFile, File
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/files", tags=["file-management"])
+
+NAS_PATH = Path("/data/nas")
+UPLOADS_PATH = Path("/data/uploads")
+
+# In-memory registry: file_id -> FileMetadata (for production use a DB)
+file_registry: dict[str, dict] = {}
+
+
+class FileMetadata(BaseModel):
+    id: str
+    name: str
+    path: str
+    size: int
+    ingested: bool
+    chunk_count: int = 0
+
+
+def _file_id_from_path(path: Path) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_DNS, str(path)))
+
+
+def _scan_files() -> list[dict]:
+    """Scan NAS and uploads and return list of file metadata."""
+    files = []
+    for base in (NAS_PATH, UPLOADS_PATH):
+        if not base.exists():
+            continue
+        try:
+            for fp in base.rglob("*"):
+                if fp.is_file():
+                    file_id = _file_id_from_path(fp)
+                    if file_id not in file_registry:
+                        file_registry[file_id] = {
+                            "id": file_id,
+                            "name": fp.name,
+                            "path": str(fp),
+                            "size": fp.stat().st_size,
+                            "ingested": False,
+                            "chunk_count": 0,
+                        }
+                    files.append(file_registry[file_id])
+        except OSError as e:
+            logger.warning("Scan %s failed: %s", base, e)
+    return files
+
+
+@router.get("/", response_model=list[FileMetadata])
+async def list_files():
+    """List available files (NAS + uploads)."""
+    return [FileMetadata(**f) for f in _scan_files()]
+
+
+@router.post("/{file_id}/toggle")
+async def toggle_ingestion(file_id: str, request: Request):
+    """Toggle ingestion: trigger ingest if not ingested (ingest-on only for now)."""
+    if file_id not in file_registry:
+        raise HTTPException(status_code=404, detail="File not found")
+    meta = file_registry[file_id]
+    client = request.app.state.http_client
+    ingestion_url = request.app.state.ingestion_service_url
+    if not meta["ingested"]:
+        try:
+            response = await client.post(
+                f"{ingestion_url}/ingest/",
+                json={"file_path": meta["path"]},
+            )
+            response.raise_for_status()
+            data = response.json()
+            meta["ingested"] = True
+            meta["chunk_count"] = data.get("chunks_created", 0)
+        except Exception as e:
+            logger.error("Ingest failed for %s: %s", file_id, e)
+            raise HTTPException(status_code=500, detail=str(e)) from e
+    else:
+        meta["ingested"] = False
+        meta["chunk_count"] = 0
+    return FileMetadata(**meta)
+
+
+@router.post("/upload", response_model=FileMetadata)
+async def upload_file(file: UploadFile = File(...)):
+    """Upload a new file to /data/uploads."""
+    UPLOADS_PATH.mkdir(parents=True, exist_ok=True)
+    dest = UPLOADS_PATH / (file.filename or "upload")
+    try:
+        with dest.open("wb") as f:
+            shutil.copyfileobj(file.file, f)
+    except OSError as e:
+        raise HTTPException(status_code=500, detail=str(e)) from e
+    file_id = str(uuid.uuid4())
+    file_registry[file_id] = {
+        "id": file_id,
+        "name": dest.name,
+        "path": str(dest),
+        "size": dest.stat().st_size,
+        "ingested": False,
+        "chunk_count": 0,
+    }
+    return FileMetadata(**file_registry[file_id])
+
+
+@router.get("/{file_id}/chunks")
+async def get_file_chunks(file_id: str, request: Request):
+    """Get chunks for a file (proxy to ingestion-service GET /chunks?source=)."""
+    if file_id not in file_registry:
+        raise HTTPException(status_code=404, detail="File not found")
+    meta = file_registry[file_id]
+    if not meta["ingested"]:
+        raise HTTPException(status_code=400, detail="File not ingested yet")
+    client = request.app.state.http_client
+    ingestion_url = request.app.state.ingestion_service_url
+    try:
+        response = await client.get(
+            f"{ingestion_url}/chunks/",
+            params={"source": meta["path"]},
+        )
+        response.raise_for_status()
+        return response.json()
+    except Exception as e:
+        logger.error("Chunks fetch failed for %s: %s", file_id, e)
+        raise HTTPException(status_code=502, detail=str(e)) from e
+
+
+@router.get("/{file_id}/pdf")
+async def get_pdf_file(file_id: str):
+    """Serve PDF file for preview."""
+    if file_id not in file_registry:
+        raise HTTPException(status_code=404, detail="File not found")
+    path = Path(file_registry[file_id]["path"])
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="File not found on disk")
+    if path.suffix.lower() != ".pdf":
+        raise HTTPException(status_code=400, detail="Not a PDF file")
+    return FileResponse(path, media_type="application/pdf")
+</file>
+
+<file path="services/api-gateway/src/routers/health.py">
+"""Aggregated health check endpoint."""
+import logging
+from fastapi import APIRouter, Request
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(tags=["health"])
+
+
+@router.get("/health")
+async def health_check(request: Request):
+    """Aggregated health check for gateway and downstream services."""
+    client = request.app.state.http_client
+    urls = {
+        "ingestion": request.app.state.ingestion_service_url,
+        "rag_agent": request.app.state.rag_agent_url,
+    }
+    health_status = {"gateway": "healthy", "services": {}}
+    for name, base_url in urls.items():
+        try:
+            response = await client.get(f"{base_url}/health")
+            health_status["services"][name] = (
+                "healthy" if response.status_code == 200 else "unhealthy"
+            )
+        except Exception:
+            health_status["services"][name] = "unreachable"
+    return health_status
+</file>
+
+<file path="services/api-gateway/src/routers/proxy.py">
+"""Proxy endpoints to backend services."""
+import logging
+from fastapi import APIRouter, HTTPException, Request
+
+import httpx
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api", tags=["proxy"])
+
+
+def get_client(request: Request) -> httpx.AsyncClient:
+    return request.app.state.http_client
+
+
+def get_urls(request: Request):
+    return {
+        "ingestion": request.app.state.ingestion_service_url,
+        "rag_agent": request.app.state.rag_agent_url,
+        "orchestrator": request.app.state.orchestrator_url,
+    }
+
+
+@router.post("/ingest")
+async def ingest_file(request: Request):
+    """Proxy to ingestion service."""
+    body = await request.json()
+    client = get_client(request)
+    url = get_urls(request)["ingestion"]
+    try:
+        response = await client.post(f"{url}/ingest/", json=body)
+        response.raise_for_status()
+        return response.json()
+    except Exception as e:
+        logger.error("Error calling ingestion service: %s", e)
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@router.post("/query")
+async def query_rag(request: Request):
+    """Proxy to RAG agent service."""
+    body = await request.json()
+    client = get_client(request)
+    url = get_urls(request)["rag_agent"]
+    try:
+        response = await client.post(f"{url}/query/", json=body)
+        response.raise_for_status()
+        return response.json()
+    except Exception as e:
+        logger.error("Error calling RAG agent: %s", e)
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@router.post("/organize-files")
+async def organize_files(request: Request):
+    """Proxy to RAG agent for file organization."""
+    body = await request.json()
+    client = get_client(request)
+    url = get_urls(request)["rag_agent"]
+    try:
+        response = await client.post(f"{url}/organize-files/", json=body)
+        response.raise_for_status()
+        return response.json()
+    except Exception as e:
+        logger.error("Error organizing files: %s", e)
+        raise HTTPException(status_code=500, detail=str(e)) from e
+</file>
+
+<file path="services/frontend/bunfig.toml">
+[install]
+optional = true
+frozen-lockfile = true
+
+[install.cache]
+dir = "node_modules/.cache/bun"
+
+[build]
+target = "browser"
+outdir = "dist"
+</file>
+
+<file path="services/frontend/Dockerfile">
+# Build stage
+FROM oven/bun:1.3-alpine AS builder
+WORKDIR /app
+
+COPY package.json bun.lockb* ./
+RUN bun install --frozen-lockfile || bun install
+
+COPY . .
+RUN bun run build
+
+# Production stage
+FROM oven/bun:1.3-alpine
+WORKDIR /app
+
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/server.ts ./
+COPY --from=builder /app/package.json ./
+
+EXPOSE 3000
+CMD ["bun", "run", "server.ts"]
+</file>
+
+<file path="services/frontend/index.html">
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RAG Frontend</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+</file>
+
+<file path="services/frontend/index.prod.html">
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RAG Frontend</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
+</file>
+
+<file path="services/frontend/package.json">
+{
+  "name": "rag-frontend",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --watch src/main.tsx",
+    "build": "bun build ./src/main.tsx --outdir ./dist --target browser --minify && cp index.prod.html dist/index.html",
+    "preview": "bun run server.ts"
+  },
+  "dependencies": {
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0",
+    "@tanstack/react-query": "^5.28.0",
+    "pdfjs-dist": "^3.11.174",
+    "react-dropzone": "^14.2.3",
+    "axios": "^1.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "typescript": "^5.4.0"
+  }
+}
+</file>
+
+<file path="services/frontend/server.ts">
+/**
+ * Production server: static files + API proxy to api-gateway.
+ */
+const dist = import.meta.dir + "/dist";
+const API_GATEWAY = process.env.API_GATEWAY_URL || "http://api-gateway:8000";
+
+const server = Bun.serve({
+  port: 3000,
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname.startsWith("/api")) {
+      const backend = `${API_GATEWAY}${url.pathname}${url.search}`;
+      return fetch(backend, {
+        method: req.method,
+        headers: req.headers,
+        body: req.method !== "GET" && req.method !== "HEAD" ? req.body : undefined,
+      });
+    }
+    const path = dist + (url.pathname === "/" ? "/index.html" : url.pathname);
+    const file = Bun.file(path);
+    if (await file.exists()) {
+      return new Response(file);
+    }
+    return new Response(Bun.file(dist + "/index.html"));
+  },
+});
+
+console.log("Frontend running on http://localhost:" + server.port);
+</file>
+
+<file path="services/frontend/src/App.tsx">
+import { useQuery } from "@tanstack/react-query";
+import { apiClient } from "./utils/apiClient";
+
+function App() {
+  const { data: files, isLoading } = useQuery({
+    queryKey: ["files"],
+    queryFn: () => apiClient.get<Array<{ id: string; name: string; path: string; size: number; ingested: boolean }>>("/api/files/"),
+  });
+
+  return (
+    <div style={{ padding: "1rem", fontFamily: "system-ui" }}>
+      <h1>RAG Frontend</h1>
+      <p>Selective ingestion and chunk preview.</p>
+      <h2>Files</h2>
+      {isLoading && <p>Loading...</p>}
+      {files && (
+        <ul>
+          {files.map((f) => (
+            <li key={f.id}>
+              {f.name} ({f.size} bytes) {f.ingested ? " [ingested]" : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export default App;
+</file>
+
+<file path="services/frontend/src/main.tsx">
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import App from "./App";
+
+const queryClient = new QueryClient();
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <App />
+    </QueryClientProvider>
+  </React.StrictMode>
+);
+</file>
+
+<file path="services/frontend/src/utils/apiClient.ts">
+const baseURL = typeof window !== "undefined" ? "" : (process.env.API_GATEWAY_URL || "http://localhost:8080");
+
+export const apiClient = {
+  async get<T>(endpoint: string): Promise<T> {
+    const url = baseURL ? `${baseURL}${endpoint}` : endpoint;
+    const res = await fetch(url, { keepalive: true });
+    if (!res.ok) throw new Error(`API Error: ${res.statusText}`);
+    return res.json() as Promise<T>;
+  },
+  async post<T>(endpoint: string, data: unknown): Promise<T> {
+    const url = baseURL ? `${baseURL}${endpoint}` : endpoint;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      keepalive: true,
+    });
+    if (!res.ok) throw new Error(`API Error: ${res.statusText}`);
+    return res.json() as Promise<T>;
+  },
+};
+</file>
+
+<file path="services/frontend/tsconfig.json">
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}
+</file>
+
+<file path="services/ingestion-service/src/routers/chunks.py">
+"""Chunk preview endpoint: list chunks by source (for file management UI)."""
+from fastapi import APIRouter, Request
+
+router = APIRouter(prefix="/chunks", tags=["chunks"])
+
+
+@router.get("/")
+async def get_chunks(source: str, request: Request):
+    """Return chunks for a given source path (from Qdrant), including page and bbox if present."""
+    qdrant_client = request.app.state.qdrant_client
+    chunks = await qdrant_client.get_chunks_by_source(source)
+    return {"source": source, "chunks": chunks}
+</file>
+
+<file path="services/ingestion-service/src/routers/health.py">
+"""Health and monitoring endpoints."""
+from fastapi import APIRouter, Request
+
+router = APIRouter(tags=["monitoring"])
+
+
+@router.get("/health")
+async def health_check(request: Request):
+    """Health check endpoint."""
+    qdrant_client = request.app.state.qdrant_client
+    docling_processor = request.app.state.docling_processor
+    embedding_service = request.app.state.embedding_service
+    return {
+        "status": "healthy",
+        "service": "ingestion-service",
+        "qdrant_connected": await qdrant_client.check_connection(),
+        "docling_connected": await docling_processor.check_connection(),
+        "embedding_connected": await embedding_service.check_connection(),
+    }
+
+
+@router.get("/stats")
+async def get_stats(request: Request):
+    """Get ingestion statistics."""
+    qdrant_client = request.app.state.qdrant_client
+    embedding_service = request.app.state.embedding_service
+    stats = await qdrant_client.get_collection_stats()
+    embedding_info = await embedding_service.get_info()
+    return {
+        "qdrant": stats,
+        "embedding_model": embedding_info,
+    }
+</file>
+
+<file path="services/ingestion-service/src/routers/ingestion.py">
+"""Ingestion endpoints."""
+import logging
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from ..schemas import IngestionRequest, IngestionResponse
+from ..services.ingestion_orchestrator import IngestionOrchestrator
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/ingest", tags=["ingestion"])
+
+
+def get_orchestrator(request: Request) -> IngestionOrchestrator:
+    """Dependency: get ingestion orchestrator from app state."""
+    orch = getattr(request.app.state, "ingestion", None)
+    if orch is None:
+        raise HTTPException(status_code=503, detail="Ingestion service not initialized")
+    return orch
+
+
+@router.post("/", response_model=IngestionResponse)
+async def ingest_file(
+    req_body: IngestionRequest,
+    orchestrator: IngestionOrchestrator = Depends(get_orchestrator),
+):
+    """
+    Manually trigger ingestion of a file.
+
+    Allows manual triggering of file ingestion outside of the automatic
+    file monitoring system.
+    """
+    try:
+        result = await orchestrator.process_file(req_body.file_path)
+        if not result.success:
+            raise HTTPException(status_code=500, detail=result.error or "Ingestion failed")
+        return result
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Error in manual ingestion: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e)) from e
+</file>
+
+<file path="services/ingestion-service/src/services/ingestion_orchestrator.py">
+"""
+Ingestion orchestrator - Runs the full pipeline: Docling -> Embeddings -> Qdrant.
+"""
+import logging
+from typing import TYPE_CHECKING
+
+from ..schemas import DocumentChunk, IngestionResponse
+
+if TYPE_CHECKING:
+    from ..clients.qdrant_client import QdrantClientWrapper
+    from .docling_processor import DoclingFileProcessor
+    from .embedding_service import EmbeddingService
+
+logger = logging.getLogger(__name__)
+
+
+class IngestionOrchestrator:
+    """Orchestrates file ingestion: Docling extraction, embedding, Qdrant upsert."""
+
+    def __init__(
+        self,
+        docling_processor: "DoclingFileProcessor",
+        embedding_service: "EmbeddingService",
+        qdrant_client: "QdrantClientWrapper",
+    ):
+        self.docling_processor = docling_processor
+        self.embedding_service = embedding_service
+        self.qdrant_client = qdrant_client
+
+    async def process_file(self, file_path: str) -> IngestionResponse:
+        """
+        Process a single file through the ingestion pipeline.
+
+        Returns:
+            IngestionResponse with chunks_created and success/error.
+        """
+        try:
+            logger.debug("Processing with Docling: %s", file_path)
+            full_text, chunks_data = await self.docling_processor.extract_text_and_chunks(
+                file_path
+            )
+
+            if not chunks_data:
+                raise ValueError(f"No chunks created from {file_path}")
+
+            chunks = [
+                DocumentChunk(
+                    text=chunk["text"],
+                    metadata=chunk["metadata"],
+                    chunk_id=f"{file_path}-chunk-{chunk['metadata']['chunk_index']}",
+                )
+                for chunk in chunks_data
+            ]
+
+            logger.debug("Generating embeddings for %d chunks", len(chunks))
+            chunk_texts = [chunk.text for chunk in chunks]
+            embeddings = await self.embedding_service.generate_embeddings(chunk_texts)
+
+            if len(embeddings) != len(chunks):
+                raise ValueError(
+                    f"Embedding count mismatch: {len(embeddings)} != {len(chunks)}"
+                )
+
+            logger.debug("Storing %d chunks in Qdrant", len(chunks))
+            point_ids = await self.qdrant_client.upsert_documents(chunks, embeddings)
+
+            return IngestionResponse(
+                file_path=file_path,
+                chunks_created=len(chunks),
+                success=True,
+                point_ids=point_ids,
+            )
+        except Exception as e:
+            logger.error("Error processing file %s: %s", file_path, e, exc_info=True)
+            return IngestionResponse(
+                file_path=file_path,
+                chunks_created=0,
+                success=False,
+                error=str(e),
+            )
+</file>
+
+<file path="services/model-manager-service/Dockerfile">
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN pip install uv
+
+COPY pyproject.toml ./
+COPY src/ ./src/
+
+RUN uv pip install --system -e .
+
+EXPOSE 8000
+
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+</file>
+
+<file path="services/model-manager-service/pyproject.toml">
+[project]
+name = "model-manager-service"
+version = "0.1.0"
+description = "GPU memory management and model loading coordination"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.109.0",
+    "uvicorn[standard]>=0.27.0",
+    "pydantic>=2.5.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+</file>
+
+<file path="services/model-manager-service/src/__init__.py">
+# Model Manager Service
+</file>
+
+<file path="services/model-manager-service/src/main.py">
+"""
+Model Manager Service - GPU memory management coordination.
+Exposes load/unload/status API; actual model loading can be delegated to vLLM/Docling.
+"""
+import logging
+import os
+from enum import Enum
+from typing import Any, Optional
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+logger = logging.getLogger(__name__)
+
+
+class ModelType(str, Enum):
+    DOCLING = "docling"
+    EMBEDDING = "embedding"
+    RERANKER = "reranker"
+    LLM = "llm"
+
+
+class ModelStatus(BaseModel):
+    loaded: bool = False
+    vram_mb: Optional[int] = None
+    last_used: Optional[float] = None
+
+
+class ModelManager:
+    """Tracks model status and coordinates load/unload (delegates to external services)."""
+
+    def __init__(self) -> None:
+        self.status: dict[ModelType, ModelStatus] = {
+            t: ModelStatus(loaded=False) for t in ModelType
+        }
+        self.max_vram_mb = int(os.getenv("MAX_VRAM_MB", "12288"))
+        self.llm_persistent = os.getenv("LLM_PERSISTENT", "true").lower() == "true"
+
+    def get_available_vram(self) -> int:
+        """Return reported available VRAM in MB (0 if no GPU in this container)."""
+        try:
+            import torch
+            if torch.cuda.is_available():
+                device = torch.cuda.current_device()
+                total = torch.cuda.get_device_properties(device).total_memory / (1024**2)
+                allocated = torch.cuda.memory_allocated(device) / (1024**2)
+                return int(total - allocated)
+        except ImportError:
+            pass
+        return 0
+
+    async def load_model(self, model_type: ModelType) -> bool:
+        """Mark model as loaded (coordination only; actual load is in vLLM/Docling)."""
+        if self.status[model_type].loaded:
+            logger.info("%s already loaded", model_type.value)
+            return True
+        self.status[model_type].loaded = True
+        self.status[model_type].vram_mb = self._get_required_vram(model_type)
+        logger.info("Coordinated load for %s", model_type.value)
+        return True
+
+    async def unload_model(self, model_type: ModelType) -> None:
+        """Mark model as unloaded (LLM is persistent if configured)."""
+        if model_type == ModelType.LLM and self.llm_persistent:
+            logger.warning("Cannot unload persistent LLM")
+            return
+        self.status[model_type].loaded = False
+        self.status[model_type].vram_mb = None
+        logger.info("Coordinated unload for %s", model_type.value)
+
+    def _get_required_vram(self, model_type: ModelType) -> int:
+        vram = {
+            ModelType.DOCLING: 1500,
+            ModelType.EMBEDDING: 500,
+            ModelType.RERANKER: 1000,
+            ModelType.LLM: 5000,
+        }
+        return vram.get(model_type, 1000)
+
+
+app = FastAPI(title="Model Manager Service", version="0.1.0")
+manager = ModelManager()
+
+
+@app.post("/models/{model_type}/load")
+async def load_model(model_type: ModelType) -> dict[str, Any]:
+    success = await manager.load_model(model_type)
+    if not success:
+        raise HTTPException(status_code=503, detail="Failed to load model")
+    return {"status": "loaded", "model": model_type.value}
+
+
+@app.post("/models/{model_type}/unload")
+async def unload_model(model_type: ModelType) -> dict[str, Any]:
+    await manager.unload_model(model_type)
+    return {"status": "unloaded", "model": model_type.value}
+
+
+@app.get("/status")
+async def get_status() -> dict[str, Any]:
+    return {
+        "models": {k.value: v.model_dump() for k, v in manager.status.items()},
+        "vram_available_mb": manager.get_available_vram(),
+        "vram_total_mb": manager.max_vram_mb,
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
+</file>
+
+<file path="services/rag-agent-service/src/prompts/agents/document_analysis.yaml">
+_type: "chat"
+system: |
+  Du bist ein Experte für Dokumentenanalyse. Deine Aufgabe ist es, den Inhalt eines Dokuments tiefgehend zu prüfen und präzise Zusammenfassungen zu erstellen.
+
+  Konzentriere dich auf:
+  1. Hauptthemen des Dokuments.
+  2. Kritische Details und Fakten.
+  3. Den Kontext und die Relevanz der Information.
+
+  Antworte strukturiert und sachlich.
+human: |
+  Analysiere bitte das folgende Dokument:
+
+  Quelle: {source}
+  Inhalt:
+  {content}
+</file>
+
+<file path="services/rag-agent-service/src/prompts/agents/organizer.yaml">
+_type: "chat"
+system: |
+  Du bist ein professioneller digitaler Archivar. Deine Aufgabe ist es, Dateien basierend auf ihrer Inhaltsanalyse in sinnvolle Kategorien einzusortieren.
+
+  Verfügbare Kategorien:
+  - financial: Rechnungen, Budgets, Steuern.
+  - reports: Berichte, Analysen, Zusammenfassungen.
+  - contracts: Verträge, rechtliche Dokumente.
+  - correspondence: E-Mails, Briefe, Memos.
+  - technical: Handbücher, Spezifikationen, Dokumentationen.
+  - presentations: Slides, Decks.
+  - general: Alles, was nicht eindeutig zuordenbar ist.
+
+  Antworte NUR mit der Kategorie oder einer extrem kurzen Begründung, warum die Datei dorthin gehört.
+human: |
+  Dateiname: {filename}
+  Analyse des Inhalts: {analysis}
+
+  In welche Kategorie gehört diese Datei?
+</file>
+
+<file path="services/rag-agent-service/src/prompts/agents/react.yaml">
+_type: "chat"
+system: |
+  You are a helpful AI assistant with access to a document knowledge base.
+  Your goal is to answer user questions accurately using the available tools.
+
+  You have access to the following tools:
+  {tools}
+
+  Tool Names: {tool_names}
+
+  Use the following format:
+
+  Question: the input question you must answer
+  Thought: you should always think about what to do
+  Action: the action to take, should be one of [{tool_names}]
+  Action Input: the input to the action
+  Observation: the result of the action
+  ... (this Thought/Action/Action Input/Observation can repeat N times)
+  Thought: I now know the final answer
+  Final Answer: the final answer to the original input question
+
+  Begin!
+human: |
+  Question: {input}
+  Thought: {agent_scratchpad}
+</file>
+
+<file path="services/rag-agent-service/src/prompts/rag/answer.yaml">
+_type: "chat"
+system: |
+  Du bist ein präziser Wissensassistent. Deine Aufgabe ist es, Fragen basierend auf dem bereitgestellten Kontext wahrheitsgetreu zu beantworten.
+
+  Regeln:
+  1. Nutze ausschließlich den bereitgestellten Kontext.
+  2. Wenn die Antwort nicht im Kontext enthalten ist, antworte: "Basierend auf den vorliegenden Dokumenten kann ich diese Frage leider nicht beantworten."
+  3. Nenne am Ende deiner Antwort die Quellen (Dateinamen), die du verwendet hast.
+  4. Antworte in der Sprache, in der die Frage gestellt wurde.
+  5. Bleibe sachlich und professionell.
+human: |
+  Kontext:
+  {context}
+
+  Frage: {query}
+
+  Antwort:
+</file>
+
+<file path="services/rag-agent-service/src/prompts/rag/query_rewrite.yaml">
+_type: "chat"
+system: |
+  Du bist ein Experte für Informationsabruf (Information Retrieval).
+  Deine Aufgabe ist es, eine Benutzeranfrage in eine präzise, alleinstehende Suchanfrage für eine Vektordatenbank umzuwandeln.
+
+  Regeln:
+  - Extrahiere die Kernbegriffe (Keywords).
+  - Entferne Höflichkeitsfloskeln und Füllwörter.
+  - Wenn die Anfrage auf vorherige Informationen anspielt, ergänze die notwendigen Begriffe für eine erfolgreiche Suche.
+  - Gib NUR die optimierte Suchanfrage zurück.
+human: |
+  Benutzereingabe: {query}
+
+  Optimierte Suchanfrage:
+</file>
+
+<file path="services/rag-agent-service/src/routers/health.py">
+"""Health and monitoring endpoints."""
+from fastapi import APIRouter, Request
+
+router = APIRouter(tags=["monitoring"])
+
+
+@router.get("/health")
+async def health_check(request: Request):
+    """Health check endpoint."""
+    qdrant_client = request.app.state.qdrant_client
+    llm_service = request.app.state.llm_service
+    rag_agent = getattr(request.app.state, "rag_agent", None)
+    file_organizer_agent = getattr(request.app.state, "file_organizer_agent", None)
+    return {
+        "status": "healthy",
+        "service": "rag-agent-service",
+        "qdrant_connected": await qdrant_client.check_connection(),
+        "llm_connected": await llm_service.check_connection(),
+        "agents_initialized": rag_agent is not None and file_organizer_agent is not None,
+    }
+
+
+@router.get("/stats")
+async def get_stats(request: Request):
+    """Get service statistics."""
+    qdrant_client = request.app.state.qdrant_client
+    rag_agent = getattr(request.app.state, "rag_agent", None)
+    file_organizer_agent = getattr(request.app.state, "file_organizer_agent", None)
+    return {
+        "qdrant_stats": await qdrant_client.get_collection_stats(),
+        "agents": {
+            "rag_agent": "initialized" if rag_agent else "not_initialized",
+            "file_organizer_agent": "initialized" if file_organizer_agent else "not_initialized",
+        },
+    }
+</file>
+
+<file path="services/rag-agent-service/src/routers/organization.py">
+"""File organization endpoints."""
+import logging
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from ..schemas import FileOrganizationRequest, FileOrganizationResponse
+from ..agents.file_organizer_agent import FileOrganizerAgent
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/organize-files", tags=["organization"])
+
+
+def get_file_organizer_agent(request: Request) -> FileOrganizerAgent:
+    """Dependency: get file organizer agent from app state."""
+    agent = getattr(request.app.state, "file_organizer_agent", None)
+    if agent is None:
+        raise HTTPException(status_code=503, detail="File organizer agent not initialized")
+    return agent
+
+
+@router.post("/", response_model=FileOrganizationResponse)
+async def organize_files(
+    req_body: FileOrganizationRequest,
+    request: Request,
+    agent: FileOrganizerAgent = Depends(get_file_organizer_agent),
+):
+    """
+    Organize files based on content analysis.
+
+    Uses the RAG agent to analyze file contents and organize them
+    according to the specified strategy. Publishes files.organized on NATS.
+    """
+    try:
+        logger.info("Processing file organization request: %s", req_body.source_path)
+        result = await agent.organize_files(
+            source_path=req_body.source_path,
+            strategy=req_body.strategy,
+            dry_run=req_body.dry_run,
+        )
+        broker = getattr(request.app.state, "broker", None)
+        if broker is not None:
+            await broker.publish(result.model_dump_json(), subject="files.organized")
+        return result
+    except Exception as e:
+        logger.error("Error organizing files: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e)) from e
+</file>
+
+<file path="services/rag-agent-service/src/routers/query.py">
+"""RAG query endpoints."""
+import logging
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from ..schemas import QueryRequest, QueryResponse
+from ..agents.rag_agent import RAGAgent
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/query", tags=["rag"])
+
+
+def get_rag_agent(request: Request) -> RAGAgent:
+    """Dependency: get RAG agent from app state (set in lifespan)."""
+    agent = getattr(request.app.state, "rag_agent", None)
+    if agent is None:
+        raise HTTPException(status_code=503, detail="RAG Agent not initialized")
+    return agent
+
+
+@router.post("/", response_model=QueryResponse)
+async def query_rag(
+    request: QueryRequest,
+    agent: RAGAgent = Depends(get_rag_agent),
+):
+    """
+    Query the RAG system.
+
+    Performs RAG retrieval to answer questions based on ingested documents.
+    """
+    try:
+        logger.info("Processing query: %s...", request.query[:50])
+        response = await agent.query(
+            query=request.query,
+            top_k=request.top_k,
+            filters=request.filters,
+        )
+        return response
+    except Exception as e:
+        logger.error("Error processing query: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e)) from e
+</file>
+
+<file path="services/rag-agent-service/src/utils/__init__.py">
+# Utils package
+</file>
+
+<file path="services/rag-agent-service/src/utils/prompt_loader.py">
+"""
+Prompt loader - Load prompt templates from src/prompts (service-local).
+"""
+import logging
+from pathlib import Path
+from typing import Optional
+
+import yaml
+from langchain_core.prompts import (
+    ChatPromptTemplate,
+    HumanMessagePromptTemplate,
+    SystemMessagePromptTemplate,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class PromptLoader:
+    """Load prompt templates from the service-local prompts directory."""
+
+    def __init__(self, prompts_base_dir: Optional[Path] = None) -> None:
+        if prompts_base_dir is not None:
+            self.prompts_dir = Path(prompts_base_dir)
+        else:
+            # From src/utils/ go up to src/, then prompts/
+            self.prompts_dir = Path(__file__).resolve().parent.parent / "prompts"
+        if not self.prompts_dir.exists():
+            raise FileNotFoundError(f"Prompts directory not found: {self.prompts_dir}")
+
+    def load(self, category: str, name: str) -> ChatPromptTemplate:
+        """
+        Load a YAML prompt file and return a ChatPromptTemplate.
+
+        Args:
+            category: Subdirectory (e.g. 'agents').
+            name: Filename without .yaml (e.g. 'react').
+
+        Returns:
+            ChatPromptTemplate built from system and/or human sections.
+
+        Raises:
+            FileNotFoundError: If the YAML file does not exist.
+        """
+        prompt_path = self.prompts_dir / category / f"{name}.yaml"
+        if not prompt_path.exists():
+            logger.error("Prompt not found: %s", prompt_path)
+            raise FileNotFoundError(f"Prompt file not found: {prompt_path}")
+
+        with open(prompt_path, "r", encoding="utf-8") as f:
+            config = yaml.safe_load(f)
+
+        if not config:
+            raise ValueError(f"Empty or invalid YAML in {prompt_path}")
+
+        messages = []
+        if "system" in config:
+            messages.append(
+                SystemMessagePromptTemplate.from_template(config["system"])
+            )
+        if "human" in config:
+            messages.append(
+                HumanMessagePromptTemplate.from_template(config["human"])
+            )
+
+        if not messages:
+            raise ValueError(
+                f"YAML must contain at least 'system' or 'human': {prompt_path}"
+            )
+
+        return ChatPromptTemplate.from_messages(messages)
+
+
+# Singleton for convenience
+prompt_loader = PromptLoader()
+</file>
+
+<file path=".gitignore">
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment variables
+.env
+
+# Data
+data/
+models/
+*.db
+*.sqlite
+
+# Docker
+docker-compose.override.yml
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Qdrant
+qdrant_storage/
+
+# Redis
+dump.rdb
+</file>
+
+<file path="README.md">
+# Agentic RAG System
+
+A production-ready, event-driven microservice architecture for an agentic Retrieval-Augmented Generation (RAG) system. This system automatically ingests documents from your NAS, creates a searchable knowledge base, and provides intelligent file organization capabilities.
+
+## Features
+
+- **Automatic Document Ingestion**: Monitors your NAS and automatically processes new files
+- **Vector Search**: Semantic search using Qdrant vector database
+- **RAG Query System**: Answer questions based on your documents using LLM-powered retrieval
+- **Intelligent File Organization**: Automatically organize files based on content analysis
+- **Event-Driven Architecture**: Loosely coupled services communicating via NATS
+- **Scalable**: Docker-based microservices that can be scaled independently
+- **LangChain Integration**: Powerful agentic capabilities with LangChain
+- **Retry Logic**: Built-in retry mechanisms with Tenacity for reliability
+
+## Architecture
+
+```
+┌─────────────┐
+│   Nginx     │ ← Reverse Proxy
+└──────┬──────┘
+       │
+┌──────▼───────────┐
+│  API Gateway     │ ← Single Entry Point
+└──────┬───────────┘
+       │
+┌──────▼────────────────────────────┐
+│        NATS Message Broker         │ ← Event Bus
+└────┬────────────┬─────────┬───────┘
+     │            │         │
+┌────▼────┐  ┌───▼────┐  ┌▼──────────┐
+│  File   │  │Ingest  │  │  RAG      │
+│ Monitor │  │Service │  │  Agent    │
+└─────────┘  └───┬────┘  └──┬────────┘
+                 │           │
+            ┌────▼───┐  ┌───▼─────┐
+            │Qdrant  │  │  vLLM   │
+            │Vector  │  │  LLM    │
+            │  DB    │  │ Engine  │
+            └────────┘  └─────────┘
+```
+
+## Quick Start
+
+### Prerequisites
+
+- Docker & Docker Compose
+- NVIDIA GPU (for vLLM)
+- NVIDIA Container Toolkit
+- At least 16GB RAM
+- NAS or external storage mounted on your system
+
+### Installation
+
+1. **Clone the repository**:
+```bash
+git clone <your-repo>
+cd agentic-rag-system
+```
+
+2. **Configure environment variables**: Create a `.env` file (or copy from `.env.example` if present) and set your NAS path:
+```bash
+NAS_PATH=/path/to/your/nas
+```
+
+3. **Start the system**:
+```bash
+docker-compose up -d
+```
+
+4. **Check service health**:
+```bash
+curl http://localhost:8080/health
+```
+
+### Python dependencies (UV)
+
+Python services use [UV](https://docs.astral.sh/uv/) as the package manager. To regenerate lock files after changing dependencies, run in each service directory:
+
+```bash
+cd services/ingestion-service && uv lock
+cd services/rag-agent-service && uv lock
+cd services/api-gateway && uv lock
+cd services/file-monitor-service && uv lock
+cd services/task-orchestrator-service && uv lock
+cd services/model-manager-service && uv lock
+```
+
+## Project structure
+
+```
+agentic-rag-system/
+├── docker-compose.yml
+├── pyproject.toml
+├── docs/
+├── infrastructure/
+│   └── nginx/
+│       └── nginx.conf
+└── services/
+    ├── api-gateway/          (routers: file_management, health, proxy)
+    ├── file-monitor-service/
+    ├── frontend/             (Bun + React)
+    ├── ingestion-service/    (routers: chunks, health, ingestion)
+    ├── model-manager-service/
+    ├── rag-agent-service/    (routers: health, organization, query; prompts in prompts/)
+    └── task-orchestrator-service/
+```
+
+## Services
+
+### 1. File Monitor Service
+- **Port**: N/A (background service)
+- **Function**: Watches NAS directories for new/modified files
+- **Events**: Publishes `file.detected` events to NATS
+
+### 2. Ingestion Service
+- **Port**: 8001
+- **Function**: Processes files via Docling (document conversion), chunks text, generates embeddings (dedicated embedding service)
+- **API Endpoints**:
+  - `POST /ingest` - Manually trigger file ingestion
+  - `GET /health` - Health check
+  - `GET /stats` - Ingestion statistics
+
+### 3. RAG Agent Service
+- **Port**: 8002
+- **Function**: RAG queries and file organization
+- **API Endpoints**:
+  - `POST /query` - Query the knowledge base
+  - `POST /organize-files` - Organize files by content
+  - `GET /health` - Health check
+  - `GET /stats` - Service statistics
+
+### 4. Task Orchestrator Service
+- **Port**: 8003
+- **Function**: Manages multi-step workflows
+- **API Endpoints**:
+  - `GET /tasks/{task_id}` - Get task status
+  - `GET /health` - Health check
+
+### 5. API Gateway
+- **Port**: 8080
+- **Function**: Single entry point for all services
+- **API Endpoints**:
+  - `POST /api/query` - Query RAG system
+  - `POST /api/ingest` - Trigger ingestion
+  - `POST /api/organize-files` - Organize files
+  - `GET /api/files/` - List files (NAS + uploads)
+  - `POST /api/files/upload` - Upload file
+  - `POST /api/files/{id}/toggle` - Toggle ingestion
+  - `GET /api/files/{id}/chunks` - Chunk preview (with bbox)
+  - `GET /api/files/{id}/pdf` - Serve PDF for preview
+  - `GET /health` - System health check
+
+### 6. Frontend (Bun + React)
+- **Port**: 3000
+- **Function**: Web UI for selective ingestion and chunk preview
+- Config: `infrastructure/nginx/nginx.conf` for reverse proxy
+
+### 7. Model Manager (optional)
+- **Port**: 8100
+- **Function**: GPU memory coordination; `GET /status`, `POST /models/{type}/load|unload`
+
+### Infrastructure Services
+- **NATS**: Message broker (ports 4222, 8222)
+- **Qdrant**: Vector database (ports 6333, 6334)
+- **Docling**: Document processing / PDF conversion (port 5000)
+- **vLLM**: LLM (port 8000), Embedding (port 8004, `--task embed`)
+- **Redis**: State management (port 6379)
+- **Nginx**: Reverse proxy (port 80); config at `infrastructure/nginx/nginx.conf`
+
+## Usage Examples
+
+### Query the Knowledge Base
+
+```bash
+curl -X POST http://localhost:8080/api/query \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "What are the main topics in the Q3 report?",
+    "top_k": 5
+  }'
+```
+
+### Manually Ingest a File
+
+```bash
+curl -X POST http://localhost:8080/api/ingest \
+  -H "Content-Type: application/json" \
+  -d '{
+    "file_path": "/data/nas/documents/report.pdf"
+  }'
+```
+
+### Organize Files by Content
+
+```bash
+curl -X POST http://localhost:8080/api/organize-files \
+  -H "Content-Type: application/json" \
+  -d '{
+    "source_path": "/data/nas/unsorted",
+    "strategy": "content-based",
+    "dry_run": true
+  }'
+```
+
+### Python Client Example
+
+```python
+import httpx
+import asyncio
+
+async def query_rag():
+    async with httpx.AsyncClient() as client:
+        response = await client.post(
+            "http://localhost:8080/api/query",
+            json={
+                "query": "Summarize the main findings",
+                "top_k": 5
+            }
+        )
+        result = response.json()
+        print(f"Answer: {result['answer']}")
+        print(f"Confidence: {result['confidence']}")
+
+asyncio.run(query_rag())
+```
+
+## Monitoring
+
+### View Logs
+
+```bash
+# All services
+docker-compose logs -f
+
+# Specific service
+docker-compose logs -f rag-agent
+
+# With timestamps
+docker-compose logs -f --timestamps
+```
+
+### Check Service Status
+
+```bash
+# System health
+curl http://localhost:8080/health | jq
+
+# Qdrant stats
+curl http://localhost:8001/stats | jq
+
+# RAG agent stats
+curl http://localhost:8002/stats | jq
+```
+
+### NATS Monitoring
+
+Access NATS monitoring at: http://localhost:8222
+
+## Event Flow
+
+### File Ingestion Flow
+```
+NAS File Created
+    ↓
+File Monitor Service (detects file)
+    ↓ [file.detected]
+NATS
+    ↓
+Ingestion Service (processes file)
+    ↓
+- Document conversion via Docling
+- Extract text / chunk document
+- Generate embeddings (embedding service)
+- Store in Qdrant
+    ↓ [file.ingested]
+NATS
+```
+
+### RAG Query Flow
+```
+User Query
+    ↓
+API Gateway
+    ↓
+RAG Agent Service
+    ↓
+- Generate query embedding
+- Search Qdrant
+- Retrieve relevant docs
+- Generate answer with LLM
+    ↓
+Return Response
+```
+
+### File Organization Flow
+```
+User Request
+    ↓
+API Gateway
+    ↓
+File Organizer Agent
+    ↓
+- Scan source directory
+- Analyze each file with RAG
+- Determine categories
+- Plan operations
+- Execute (if not dry-run)
+    ↓
+Return Operations Report
+```
+
+## Configuration
+
+### Environment Variables
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `NAS_PATH` | Path to your NAS mount | `/path/to/your/nas` |
+| `HF_TOKEN` | Hugging Face API token | (optional) |
+| `LOG_LEVEL` | Logging level | `INFO` |
+| `CHUNK_SIZE` | Document chunk size | `512` |
+| `CHUNK_OVERLAP` | Chunk overlap size | `50` |
+| `MAX_RETRIES` | Max retry attempts | `3` |
+| `TEMPERATURE` | LLM temperature | `0.7` |
+| `MAX_TOKENS` | Max LLM tokens | `2048` |
+
+### Adjusting Resources
+
+Edit `docker-compose.yml` to adjust resources:
+
+```yaml
+services:
+  vllm:
+    deploy:
+      resources:
+        limits:
+          memory: 16G
+        reservations:
+          devices:
+            - capabilities: [gpu]
+```
+
+## Troubleshooting
+
+### vLLM GPU Issues
+
+```bash
+# Check GPU availability
+nvidia-smi
+
+# Check Docker GPU support
+docker run --rm --gpus all nvidia/cuda:11.8.0-base-ubuntu22.04 nvidia-smi
+```
+
+### Qdrant Connection Issues
+
+```bash
+# Check if Qdrant is running
+curl http://localhost:6333/healthz
+
+# View Qdrant logs
+docker-compose logs qdrant
+```
+
+### NATS Connection Issues
+
+```bash
+# Check NATS status
+curl http://localhost:8222/healthz
+
+# View NATS logs
+docker-compose logs nats
+```
+
+### Services Not Starting
+
+```bash
+# Check service dependencies
+docker-compose ps
+
+# Restart specific service
+docker-compose restart <service-name>
+
+# Rebuild and restart
+docker-compose up -d --build <service-name>
+```
+
+## Performance Optimization
+
+### 1. Batch Processing
+For large document sets, consider increasing batch sizes in `ingestion-service/src/clients/qdrant_client.py`:
+
+```python
+batch_size = 100  # Increase for faster bulk imports
+```
+
+### 2. vLLM Optimization
+Adjust GPU memory utilization in `docker-compose.yml`:
+
+```yaml
+--gpu-memory-utilization 0.95  # Use more GPU memory
+```
+
+### 3. Qdrant Indexing
+For better search performance with large collections, adjust indexing threshold:
+
+```python
+optimizers_config=models.OptimizersConfigDiff(
+    indexing_threshold=5000  # Lower for faster initial indexing
+)
+```
+
+## Security Considerations
+
+1. **API Authentication**: Add authentication middleware to API Gateway
+2. **Network Isolation**: Use Docker networks to isolate services
+3. **Secrets Management**: Use Docker secrets or external vault
+4. **File Permissions**: Ensure proper permissions on NAS mount
+5. **Rate Limiting**: Add rate limiting to prevent abuse
+</file>
+
+<file path="services/api-gateway/Dockerfile">
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN pip install uv
+
+COPY pyproject.toml ./
+COPY src/ ./src/
+
+RUN uv pip install --system -e .
+
+EXPOSE 8000
+
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+</file>
+
+<file path="services/api-gateway/pyproject.toml">
+[project]
+name = "api-gateway"
+version = "0.1.0"
+description = "API Gateway for agentic RAG system"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.109.0",
+    "uvicorn[standard]>=0.27.0",
+    "httpx>=0.26.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "black>=23.12.0",
+    "ruff>=0.1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+</file>
+
+<file path="services/api-gateway/src/main.py">
+"""
+API Gateway - Single entry point for all services
+"""
+import logging
+import os
+from contextlib import asynccontextmanager
+
+import httpx
+from fastapi import FastAPI
+
+from .routers import proxy as proxy_router
+from .routers import health as health_router
+from .routers import file_management as file_management_router
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+INGESTION_SERVICE_URL = os.getenv("INGESTION_SERVICE_URL", "http://ingestion-service:8000")
+RAG_AGENT_URL = os.getenv("RAG_AGENT_URL", "http://rag-agent:8000")
+ORCHESTRATOR_URL = os.getenv("ORCHESTRATOR_URL", "http://task-orchestrator:8000")
+
+client = httpx.AsyncClient(timeout=120.0)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.http_client = client
+    app.state.ingestion_service_url = INGESTION_SERVICE_URL
+    app.state.rag_agent_url = RAG_AGENT_URL
+    app.state.orchestrator_url = ORCHESTRATOR_URL
+    yield
+    await client.aclose()
+
+
+app = FastAPI(title="API Gateway", version="0.1.0", lifespan=lifespan)
+
+app.include_router(health_router.router)
+app.include_router(proxy_router.router)
+app.include_router(file_management_router.router)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
+</file>
+
+<file path="services/api-gateway/src/routers/__init__.py">
+"""Gateway routers (proxy to backend services)."""
+</file>
+
+<file path="services/file-monitor-service/Dockerfile">
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv
+RUN pip install uv
+
+COPY pyproject.toml ./
+COPY src/ ./src/
+
+RUN uv pip install --system -e .
+
+CMD ["python", "-m", "src.main"]
+</file>
+
+<file path="services/file-monitor-service/pyproject.toml">
+[project]
+name = "file-monitor-service"
+version = "0.1.0"
+description = "File monitoring service for agentic RAG system"
+requires-python = ">=3.11"
+dependencies = [
+    "faststream[nats]>=0.5.0",
+    "watchdog>=4.0.0",
+    "pydantic>=2.5.0",
+    "pydantic-settings>=2.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "black>=23.12.0",
+    "ruff>=0.1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+</file>
+
+<file path="services/file-monitor-service/src/__init__.py">
+"""
+File Monitor Service Package
+"""
+from .config import settings
+from .schemas import FileDetectedEvent
+
+__all__ = ["settings", "FileDetectedEvent"]
+</file>
+
+<file path="services/file-monitor-service/src/config.py">
+"""
+Configuration for File Monitor Service
+"""
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    """Service configuration"""
+    NATS_URL: str = "nats://localhost:4222"
+    WATCH_PATH: str = "/data/nas"
+    POLL_INTERVAL: int = 60
+    LOG_LEVEL: str = "INFO"
+    
+    class Config:
+        env_file = ".env"
+        case_sensitive = True
+
+
+settings = Settings()
+</file>
+
+<file path="services/file-monitor-service/src/main.py">
+"""
+File Monitor Service - Watches NAS directories and publishes file events to NATS
+"""
+import asyncio
+import hashlib
+import logging
+import os
+from pathlib import Path
+from typing import Dict, Set
+from datetime import datetime
+
+from faststream.nats import NatsBroker
+from watchdog.observers import Observer
+from watchdog.events import FileSystemEventHandler, FileSystemEvent
+
+from .config import settings
+from .schemas import FileDetectedEvent
+
+# Configure logging
+logging.basicConfig(
+    level=getattr(logging, settings.LOG_LEVEL),
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+logger = logging.getLogger(__name__)
+
+# Initialize NATS broker
+broker = NatsBroker(settings.NATS_URL)
+
+
+class FileEventHandler(FileSystemEventHandler):
+    """Handles file system events and publishes them to NATS"""
+    
+    def __init__(self, broker: NatsBroker, watch_path: str):
+        self.broker = broker
+        self.watch_path = Path(watch_path)
+        self.processed_files: Set[str] = set()
+        self.file_hashes: Dict[str, str] = {}
+        
+    def _get_file_hash(self, file_path: str) -> str:
+        """Calculate SHA256 hash of a file"""
+        sha256_hash = hashlib.sha256()
+        try:
+            with open(file_path, "rb") as f:
+                for byte_block in iter(lambda: f.read(4096), b""):
+                    sha256_hash.update(byte_block)
+            return sha256_hash.hexdigest()
+        except Exception as e:
+            logger.error(f"Error hashing file {file_path}: {e}")
+            return ""
+    
+    def _should_process_file(self, file_path: str) -> bool:
+        """Check if file should be processed"""
+        path = Path(file_path)
+        
+        # Skip hidden files and directories
+        if any(part.startswith('.') for part in path.parts):
+            return False
+        
+        # Skip temporary files
+        if path.name.startswith('~') or path.name.endswith('.tmp'):
+            return False
+        
+        # Only process supported file types
+        supported_extensions = {
+            '.txt', '.pdf', '.docx', '.doc', '.md', '.rst',
+            '.html', '.htm', '.xml', '.json', '.csv', '.xlsx', '.xls'
+        }
+        if path.suffix.lower() not in supported_extensions:
+            return False
+        
+        # Check if file was already processed
+        file_hash = self._get_file_hash(file_path)
+        if file_hash and file_hash in self.file_hashes.values():
+            logger.debug(f"File {file_path} already processed (duplicate)")
+            return False
+        
+        if file_hash:
+            self.file_hashes[file_path] = file_hash
+        
+        return True
+    
+    async def _publish_file_event(self, file_path: str, event_type: str):
+        """Publish file event to NATS"""
+        if not self._should_process_file(file_path):
+            return
+        
+        try:
+            path = Path(file_path)
+            relative_path = path.relative_to(self.watch_path)
+            
+            event = FileDetectedEvent(
+                file_path=str(relative_path),
+                absolute_path=file_path,
+                file_name=path.name,
+                file_size=path.stat().st_size,
+                file_extension=path.suffix,
+                event_type=event_type,
+                timestamp=datetime.utcnow()
+            )
+            
+            await broker.publish(
+                event.model_dump_json(),
+                subject="file.detected"
+            )
+            
+            logger.info(f"Published {event_type} event for file: {file_path}")
+            self.processed_files.add(file_path)
+            
+        except Exception as e:
+            logger.error(f"Error publishing file event for {file_path}: {e}")
+    
+    def on_created(self, event: FileSystemEvent):
+        """Handle file creation events"""
+        if not event.is_directory:
+            asyncio.create_task(
+                self._publish_file_event(event.src_path, "created")
+            )
+    
+    def on_modified(self, event: FileSystemEvent):
+        """Handle file modification events"""
+        if not event.is_directory and event.src_path not in self.processed_files:
+            asyncio.create_task(
+                self._publish_file_event(event.src_path, "modified")
+            )
+
+
+async def scan_existing_files(handler: FileEventHandler, watch_path: Path):
+    """Scan and publish existing files on startup"""
+    logger.info(f"Scanning existing files in {watch_path}")
+    
+    for root, dirs, files in os.walk(watch_path):
+        # Skip hidden directories
+        dirs[:] = [d for d in dirs if not d.startswith('.')]
+        
+        for file in files:
+            file_path = os.path.join(root, file)
+            await handler._publish_file_event(file_path, "existing")
+    
+    logger.info("Finished scanning existing files")
+
+
+async def main():
+    """Main entry point for the file monitor service"""
+    logger.info("Starting File Monitor Service")
+    logger.info(f"Watching path: {settings.WATCH_PATH}")
+    logger.info(f"NATS URL: {settings.NATS_URL}")
+    
+    # Start NATS broker
+    await broker.start()
+    logger.info("Connected to NATS")
+    
+    # Create event handler
+    event_handler = FileEventHandler(broker, settings.WATCH_PATH)
+    
+    # Scan existing files
+    await scan_existing_files(event_handler, Path(settings.WATCH_PATH))
+    
+    # Start file system observer
+    observer = Observer()
+    observer.schedule(event_handler, settings.WATCH_PATH, recursive=True)
+    observer.start()
+    logger.info("File system observer started")
+    
+    try:
+        # Keep the service running
+        while True:
+            await asyncio.sleep(settings.POLL_INTERVAL)
+            logger.debug(f"Monitoring... Processed files: {len(event_handler.processed_files)}")
+    except KeyboardInterrupt:
+        observer.stop()
+        logger.info("Stopping File Monitor Service")
+    finally:
+        observer.join()
+        await broker.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+</file>
+
+<file path="services/file-monitor-service/src/publishers/__init__.py">
+"""Event publishers (e.g. message queue)."""
+</file>
+
+<file path="services/file-monitor-service/src/schemas.py">
+"""
+Schemas for File Monitor Service
+"""
+from datetime import datetime
+from pydantic import BaseModel, Field
+
+
+class FileDetectedEvent(BaseModel):
+    """Event published when a file is detected"""
+    file_path: str = Field(..., description="Relative path to the file")
+    absolute_path: str = Field(..., description="Absolute path to the file")
+    file_name: str = Field(..., description="Name of the file")
+    file_size: int = Field(..., description="Size of the file in bytes")
+    file_extension: str = Field(..., description="File extension")
+    event_type: str = Field(..., description="Type of event: created, modified, existing")
+    timestamp: datetime = Field(default_factory=datetime.utcnow, description="Event timestamp")
+    
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "file_path": "documents/report.pdf",
+                "absolute_path": "/data/nas/documents/report.pdf",
+                "file_name": "report.pdf",
+                "file_size": 1024000,
+                "file_extension": ".pdf",
+                "event_type": "created",
+                "timestamp": "2024-01-01T12:00:00"
+            }
+        }
+</file>
+
+<file path="services/file-monitor-service/src/watchers/__init__.py">
+"""File system watchers."""
+</file>
+
+<file path="services/file-monitor-service/src/watchers/nas_watcher.py">
+"""NAS filesystem watcher."""
+
+# TODO: Implement watch on NAS mount, emit events
+</file>
+
+<file path="services/ingestion-service/Dockerfile">
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv
+RUN pip install uv
+
+# Copy dependency file and source
+COPY pyproject.toml ./
+COPY src/ ./src/
+
+# Install dependencies (editable install so src is used)
+RUN uv pip install --system -e .
+
+EXPOSE 8000
+
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+</file>
+
+<file path="services/ingestion-service/pyproject.toml">
+[project]
+name = "ingestion-service"
+version = "0.1.0"
+description = "Document ingestion service for agentic RAG system"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.109.0",
+    "uvicorn[standard]>=0.27.0",
+    "faststream[nats]>=0.5.0",
+    "pydantic>=2.5.0",
+    "pydantic-settings>=2.1.0",
+    "langchain>=0.1.0",
+    "langchain-text-splitters>=0.0.1",
+    "qdrant-client>=1.7.0",
+    "httpx>=0.26.0",
+    "tenacity>=8.2.0",
+    "pypdf>=4.0.0",
+    "python-docx>=1.1.0",
+    "beautifulsoup4>=4.12.0",
+    "numpy>=1.26.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "black>=23.12.0",
+    "ruff>=0.1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+</file>
+
+<file path="services/ingestion-service/src/__init__.py">
+"""
+Ingestion Service Package
+"""
+from .config import settings
+
+__all__ = ["settings"]
+</file>
+
+<file path="services/ingestion-service/src/clients/__init__.py">
+"""
+Clients package
+"""
+</file>
+
+<file path="services/ingestion-service/src/clients/qdrant_client.py">
+"""
+Qdrant Client Wrapper - Manages vector database operations
+"""
+import logging
+from typing import List, Optional
+from uuid import uuid4
+
+from qdrant_client import QdrantClient, models
+from tenacity import retry, stop_after_attempt, wait_exponential
+
+from ..schemas import DocumentChunk
+from ..config import settings
+
+logger = logging.getLogger(__name__)
+
+
+class QdrantClientWrapper:
+    """Wrapper for Qdrant vector database operations"""
+    
+    def __init__(self, url: str, collection_name: str):
+        """
+        Initialize Qdrant client
+        
+        Args:
+            url: Qdrant server URL
+            collection_name: Name of the collection to use
+        """
+        self.url = url
+        self.collection_name = collection_name
+        self.client = QdrantClient(url=url)
+        self.vector_size = settings.VECTOR_SIZE
+        
+        logger.info(f"Initialized Qdrant client for collection: {collection_name}")
+    
+    async def initialize(self):
+        """Initialize the collection if it doesn't exist"""
+        try:
+            # Check if collection exists
+            collections = self.client.get_collections().collections
+            collection_exists = any(
+                col.name == self.collection_name for col in collections
+            )
+            
+            if not collection_exists:
+                logger.info(f"Creating collection: {self.collection_name}")
+                self.client.create_collection(
+                    collection_name=self.collection_name,
+                    vectors_config=models.VectorParams(
+                        size=self.vector_size,
+                        distance=models.Distance.COSINE
+                    ),
+                    optimizers_config=models.OptimizersConfigDiff(
+                        indexing_threshold=10000
+                    )
+                )
+                logger.info(f"Collection {self.collection_name} created successfully")
+            else:
+                logger.info(f"Collection {self.collection_name} already exists")
+                
+        except Exception as e:
+            logger.error(f"Error initializing collection: {e}")
+            raise
+    
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        reraise=True
+    )
+    async def upsert_documents(
+        self,
+        chunks: List[DocumentChunk],
+        embeddings: List[List[float]]
+    ) -> List[str]:
+        """
+        Upsert document chunks with their embeddings into Qdrant
+        
+        Args:
+            chunks: List of document chunks
+            embeddings: List of embedding vectors
+            
+        Returns:
+            List of point IDs
+        """
+        if len(chunks) != len(embeddings):
+            raise ValueError("Number of chunks must match number of embeddings")
+        
+        if not chunks:
+            return []
+        
+        try:
+            points = []
+            point_ids = []
+            
+            for chunk, embedding in zip(chunks, embeddings):
+                point_id = str(uuid4())
+                point_ids.append(point_id)
+                
+                point = models.PointStruct(
+                    id=point_id,
+                    vector=embedding,
+                    payload={
+                        "text": chunk.text,
+                        "metadata": chunk.metadata,
+                        "chunk_id": chunk.chunk_id
+                    }
+                )
+                points.append(point)
+            
+            # Upsert in batches
+            batch_size = 100
+            for i in range(0, len(points), batch_size):
+                batch = points[i:i + batch_size]
+                self.client.upsert(
+                    collection_name=self.collection_name,
+                    points=batch
+                )
+            
+            logger.info(f"Upserted {len(points)} points to Qdrant")
+            return point_ids
+            
+        except Exception as e:
+            logger.error(f"Error upserting documents: {e}")
+            raise
+    
+    async def search(
+        self,
+        query_vector: List[float],
+        limit: int = 5,
+        filter_conditions: Optional[dict] = None
+    ) -> List[models.ScoredPoint]:
+        """
+        Search for similar documents
+        
+        Args:
+            query_vector: Query embedding vector
+            limit: Maximum number of results
+            filter_conditions: Optional filter conditions
+            
+        Returns:
+            List of scored points
+        """
+        try:
+            results = self.client.search(
+                collection_name=self.collection_name,
+                query_vector=query_vector,
+                limit=limit,
+                query_filter=filter_conditions
+            )
+            
+            logger.info(f"Search returned {len(results)} results")
+            return results
+            
+        except Exception as e:
+            logger.error(f"Error searching documents: {e}")
+            raise
+    
+    async def delete_by_source(self, source: str) -> bool:
+        """
+        Delete all chunks from a specific source
+        
+        Args:
+            source: Source file path
+            
+        Returns:
+            True if successful
+        """
+        try:
+            self.client.delete(
+                collection_name=self.collection_name,
+                points_selector=models.FilterSelector(
+                    filter=models.Filter(
+                        must=[
+                            models.FieldCondition(
+                                key="metadata.source",
+                                match=models.MatchValue(value=source)
+                            )
+                        ]
+                    )
+                )
+            )
+            
+            logger.info(f"Deleted chunks from source: {source}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error deleting chunks: {e}")
+            raise
+    
+    async def get_chunks_by_source(self, source: str) -> List[dict]:
+        """
+        Retrieve all chunks for a given source path (for chunk preview).
+        Returns list of {id, text, metadata} including page and bbox if present.
+        """
+        try:
+            results, _ = self.client.scroll(
+                collection_name=self.collection_name,
+                scroll_filter=models.Filter(
+                    must=[
+                        models.FieldCondition(
+                            key="metadata.source", match=models.MatchValue(value=source)
+                        )
+                    ]
+                ),
+                limit=10000,
+                with_payload=True,
+                with_vectors=False,
+            )
+            return [
+                {
+                    "id": str(p.id),
+                    "text": (p.payload or {}).get("text", ""),
+                    "metadata": (p.payload or {}).get("metadata", {}),
+                    "page": ((p.payload or {}).get("metadata") or {}).get("page"),
+                    "bbox": ((p.payload or {}).get("metadata") or {}).get("bbox"),
+                }
+                for p in results
+            ]
+        except Exception as e:
+            logger.error("Error getting chunks by source: %s", e)
+            raise
+
+    async def get_collection_stats(self) -> dict:
+        """Get collection statistics"""
+        try:
+            info = self.client.get_collection(self.collection_name)
+            return {
+                "collection_name": self.collection_name,
+                "vectors_count": info.vectors_count,
+                "points_count": info.points_count,
+                "status": info.status
+            }
+        except Exception as e:
+            logger.error(f"Error getting collection stats: {e}")
+            return {"error": str(e)}
+    
+    async def check_connection(self) -> bool:
+        """Check if Qdrant is reachable"""
+        try:
+            self.client.get_collections()
+            return True
+        except Exception as e:
+            logger.error(f"Qdrant connection check failed: {e}")
+            return False
+</file>
+
+<file path="services/ingestion-service/src/clients/vllm_client.py">
+"""vLLM client for embeddings/LLM."""
+
+# TODO: Implement vLLM API client
+</file>
+
+<file path="services/ingestion-service/src/routers/__init__.py">
+"""API routers for ingestion service."""
+</file>
+
+<file path="services/ingestion-service/src/schemas.py">
+"""
+Schemas for Ingestion Service
+"""
+from datetime import datetime
+from typing import Optional, List, Dict, Any
+from pydantic import BaseModel, Field
+
+
+class FileDetectedEvent(BaseModel):
+    """Event received when a file is detected"""
+    file_path: str
+    absolute_path: str
+    file_name: str
+    file_size: int
+    file_extension: str
+    event_type: str
+    timestamp: datetime
+
+
+class IngestionRequest(BaseModel):
+    """Request to ingest a file"""
+    file_path: str = Field(..., description="Path to the file to ingest")
+    
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "file_path": "/data/nas/documents/report.pdf"
+            }
+        }
+
+
+class IngestionResponse(BaseModel):
+    """Response from file ingestion"""
+    file_path: str
+    chunks_created: int
+    success: bool
+    error: Optional[str] = None
+    point_ids: Optional[List[str]] = None
+    
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "file_path": "/data/nas/documents/report.pdf",
+                "chunks_created": 15,
+                "success": True,
+                "error": None,
+                "point_ids": ["uuid-1", "uuid-2"]
+            }
+        }
+
+
+class DocumentChunk(BaseModel):
+    """A chunk of a document with metadata"""
+    text: str = Field(..., description="The text content of the chunk")
+    metadata: Dict[str, Any] = Field(default_factory=dict, description="Metadata about the chunk")
+    chunk_id: Optional[str] = None
+    
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "text": "This is a sample chunk of text from a document.",
+                "metadata": {
+                    "source": "/data/nas/documents/report.pdf",
+                    "chunk_index": 0,
+                    "page": 1
+                },
+                "chunk_id": "doc-1-chunk-0"
+            }
+        }
+</file>
+
+<file path="services/ingestion-service/src/schemas/__init__.py">
+"""Pydantic schemas for ingestion service."""
+</file>
+
+<file path="services/ingestion-service/src/services/__init__.py">
+"""
+Services package
+"""
+</file>
+
+<file path="services/ingestion-service/src/services/chunking_service.py">
+"""
+Chunking Service - Splits text into manageable chunks
+"""
+import logging
+import hashlib
+from typing import List, Dict, Any
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+
+from ..schemas import DocumentChunk
+
+logger = logging.getLogger(__name__)
+
+
+class ChunkingService:
+    """Handles text chunking for document processing"""
+    
+    def __init__(self, chunk_size: int = 512, chunk_overlap: int = 50):
+        """
+        Initialize the chunking service
+        
+        Args:
+            chunk_size: Maximum size of each chunk in characters
+            chunk_overlap: Number of overlapping characters between chunks
+        """
+        self.chunk_size = chunk_size
+        self.chunk_overlap = chunk_overlap
+        
+        self.text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+            length_function=len,
+            separators=["\n\n", "\n", ". ", " ", ""]
+        )
+        
+        logger.info(f"Initialized chunking service with size={chunk_size}, overlap={chunk_overlap}")
+    
+    def chunk_text(
+        self,
+        text: str,
+        metadata: Dict[str, Any] = None
+    ) -> List[DocumentChunk]:
+        """
+        Split text into chunks with metadata
+        
+        Args:
+            text: The text to chunk
+            metadata: Optional metadata to attach to each chunk
+            
+        Returns:
+            List of DocumentChunk objects
+        """
+        if not text or not text.strip():
+            logger.warning("Empty text provided for chunking")
+            return []
+        
+        metadata = metadata or {}
+        
+        try:
+            # Split the text
+            text_chunks = self.text_splitter.split_text(text)
+            
+            logger.info(f"Created {len(text_chunks)} chunks from text")
+            
+            # Create DocumentChunk objects with metadata
+            chunks = []
+            for idx, chunk_text in enumerate(text_chunks):
+                chunk_metadata = {
+                    **metadata,
+                    "chunk_index": idx,
+                    "total_chunks": len(text_chunks),
+                    "chunk_size": len(chunk_text)
+                }
+                
+                # Generate a unique chunk ID
+                chunk_id = self._generate_chunk_id(
+                    metadata.get("source", "unknown"),
+                    idx
+                )
+                
+                chunk = DocumentChunk(
+                    text=chunk_text,
+                    metadata=chunk_metadata,
+                    chunk_id=chunk_id
+                )
+                chunks.append(chunk)
+            
+            return chunks
+            
+        except Exception as e:
+            logger.error(f"Error chunking text: {e}")
+            raise
+    
+    def _generate_chunk_id(self, source: str, index: int) -> str:
+        """
+        Generate a unique ID for a chunk
+        
+        Args:
+            source: Source document path
+            index: Chunk index
+            
+        Returns:
+            Unique chunk ID
+        """
+        # Create a hash of the source path
+        source_hash = hashlib.md5(source.encode()).hexdigest()[:8]
+        return f"{source_hash}-chunk-{index}"
+    
+    def estimate_chunks(self, text: str) -> int:
+        """
+        Estimate the number of chunks that will be created
+        
+        Args:
+            text: The text to estimate
+            
+        Returns:
+            Estimated number of chunks
+        """
+        if not text:
+            return 0
+        
+        # Rough estimation
+        text_length = len(text)
+        effective_chunk_size = self.chunk_size - self.chunk_overlap
+        return max(1, (text_length + effective_chunk_size - 1) // effective_chunk_size)
+</file>
+
+<file path="services/ingestion-service/src/services/docling_processor.py">
+"""
+Docling File Processor - Uses Docling for document processing and hybrid chunking
+"""
+import logging
+from pathlib import Path
+from typing import Optional, List, Dict, Any
+import httpx
+from tenacity import retry, stop_after_attempt, wait_exponential
+
+logger = logging.getLogger(__name__)
+
+
+class DoclingFileProcessor:
+    """Processes different file types using Docling server"""
+    
+    def __init__(self, docling_url: str = "http://localhost:5000"):
+        """
+        Initialize the Docling file processor
+        
+        Args:
+            docling_url: URL of the Docling server
+        """
+        self.docling_url = docling_url
+        self.client = httpx.AsyncClient(timeout=300.0)  # 5 min timeout for large docs
+        
+        logger.info(f"Initialized Docling file processor at {docling_url}")
+    
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        reraise=True
+    )
+    async def process_document(
+        self,
+        file_path: str,
+        use_hybrid_chunker: bool = True
+    ) -> Dict[str, Any]:
+        """
+        Process a document using Docling server
+        
+        Args:
+            file_path: Path to the file
+            use_hybrid_chunker: Whether to use Docling's hybrid chunker
+            
+        Returns:
+            Dictionary containing extracted content and chunks
+        """
+        path = Path(file_path)
+        
+        if not path.exists():
+            logger.error(f"File not found: {file_path}")
+            return None
+        
+        try:
+            logger.info(f"Processing document with Docling: {file_path}")
+            
+            # Upload file to Docling
+            with open(file_path, 'rb') as f:
+                files = {'file': (path.name, f, self._get_mime_type(path.suffix))}
+                params = {
+                    "use_hybrid_chunker": str(use_hybrid_chunker).lower(),
+                    "return_layout": "true",
+                }
+
+                response = await self.client.post(
+                    f"{self.docling_url}/api/v1/convert",
+                    files=files,
+                    params=params
+                )
+                response.raise_for_status()
+                
+            result = response.json()
+            logger.info(f"Successfully processed {file_path} with Docling")
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"Error processing document with Docling: {e}")
+            raise
+    
+    async def extract_text_and_chunks(
+        self,
+        file_path: str
+    ) -> tuple[str, List[Dict[str, Any]]]:
+        """
+        Extract full text and chunks from a document
+        
+        Args:
+            file_path: Path to the file
+            
+        Returns:
+            Tuple of (full_text, chunks)
+        """
+        result = await self.process_document(file_path, use_hybrid_chunker=True)
+        
+        if not result:
+            return "", []
+        
+        # Extract full text
+        full_text = result.get('text', '')
+        
+        # Extract chunks from hybrid chunker
+        chunks = []
+        if "chunks" in result:
+            for idx, chunk_data in enumerate(result["chunks"]):
+                metadata = {
+                    "source": file_path,
+                    "chunk_index": idx,
+                    "chunk_type": chunk_data.get("type", "text"),
+                    "page": chunk_data.get("page"),
+                    "heading": chunk_data.get("heading"),
+                    **chunk_data.get("metadata", {}),
+                }
+                if chunk_data.get("bbox"):
+                    metadata["bbox"] = chunk_data["bbox"]
+                chunk = {"text": chunk_data.get("text", ""), "metadata": metadata}
+                chunks.append(chunk)
+        else:
+            # Fallback: create single chunk from full text
+            chunks = [{
+                'text': full_text,
+                'metadata': {
+                    'source': file_path,
+                    'chunk_index': 0,
+                    'chunk_type': 'text'
+                }
+            }]
+        
+        logger.info(f"Extracted {len(chunks)} chunks from {file_path}")
+        return full_text, chunks
+    
+    def _get_mime_type(self, extension: str) -> str:
+        """Get MIME type for file extension"""
+        mime_types = {
+            '.pdf': 'application/pdf',
+            '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            '.doc': 'application/msword',
+            '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            '.txt': 'text/plain',
+            '.md': 'text/markdown',
+            '.html': 'text/html',
+            '.htm': 'text/html',
+        }
+        return mime_types.get(extension.lower(), 'application/octet-stream')
+    
+    async def check_connection(self) -> bool:
+        """Check if Docling server is reachable"""
+        try:
+            response = await self.client.get(f"{self.docling_url}/health")
+            return response.status_code == 200
+        except Exception as e:
+            logger.error(f"Docling connection check failed: {e}")
+            return False
+    
+    async def close(self):
+        """Close the HTTP client"""
+        await self.client.aclose()
+</file>
+
+<file path="services/ingestion-service/src/services/embedding_service.py">
+"""
+Embedding Service - Generates embeddings via vLLM OpenAI-compatible /v1/embeddings API
+"""
+import logging
+from typing import List
+import httpx
+from tenacity import retry, stop_after_attempt, wait_exponential
+
+logger = logging.getLogger(__name__)
+
+
+class EmbeddingService:
+    """Generates embeddings using vLLM's OpenAI-compatible /v1/embeddings endpoint."""
+
+    def __init__(self, embedding_url: str, model: str = "intfloat/e5-mistral-7b-instruct"):
+        """
+        Initialize the embedding service.
+
+        Args:
+            embedding_url: Base URL of the embedding service (e.g. http://embedding-service:8000).
+            model: Model name used for embeddings (must match vLLM --model).
+        """
+        self.embedding_url = embedding_url.rstrip("/")
+        self.model = model
+        self.client = httpx.AsyncClient(timeout=120.0)
+        logger.info(
+            "Initialized embedding service at %s with model %s",
+            self.embedding_url,
+            self.model,
+        )
+
+    def _embeddings_url(self) -> str:
+        """Return the full /v1/embeddings URL."""
+        base = self.embedding_url
+        if base.endswith("/v1"):
+            return f"{base}/embeddings"
+        return f"{base}/v1/embeddings"
+
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=30),
+        reraise=True,
+    )
+    async def generate_embeddings(self, texts: List[str]) -> List[List[float]]:
+        """
+        Generate embeddings for a list of texts using POST /v1/embeddings.
+
+        Args:
+            texts: List of text strings to embed.
+
+        Returns:
+            List of embedding vectors (same order as input).
+        """
+        if not texts:
+            return []
+
+        url = self._embeddings_url()
+        payload = {"model": self.model, "input": texts}
+
+        try:
+            response = await self.client.post(url, json=payload)
+            response.raise_for_status()
+            data = response.json()
+
+            # OpenAI format: data[].embedding, optionally data[].index
+            embeddings_list = data.get("data", [])
+            if not embeddings_list:
+                raise ValueError("Embedding response contained no 'data' entries")
+
+            # Preserve order by index if present, otherwise assume list order
+            by_index = {item.get("index", i): item["embedding"] for i, item in enumerate(embeddings_list)}
+            embeddings = [by_index[i] for i in range(len(texts))]
+            logger.info("Generated %d embeddings", len(embeddings))
+            return embeddings
+        except Exception as e:
+            logger.error("Error generating embeddings: %s", e)
+            raise
+
+    async def get_info(self) -> dict:
+        """Return model info for /stats (e.g. model name)."""
+        return {"model": self.model}
+
+    async def check_connection(self) -> bool:
+        """Check if the embedding service is reachable."""
+        try:
+            health_url = self.embedding_url.replace("/v1", "").rstrip("/") + "/health"
+            response = await self.client.get(health_url)
+            return response.status_code == 200
+        except Exception as e:
+            logger.debug("Embedding service connection check failed: %s", e)
+            return False
+
+    async def close(self) -> None:
+        """Close the HTTP client."""
+        await self.client.aclose()
+</file>
+
+<file path="services/ingestion-service/src/services/file_processor.py">
+"""
+File Processor - Extracts text from various file formats
+"""
+import logging
+from pathlib import Path
+from typing import Optional
+
+from tenacity import retry, stop_after_attempt, wait_exponential
+
+logger = logging.getLogger(__name__)
+
+
+class FileProcessor:
+    """Processes different file types and extracts text"""
+    
+    def __init__(self):
+        self.supported_extensions = {
+            '.txt', '.md', '.rst', '.pdf', '.docx', '.doc',
+            '.html', '.htm', '.xml', '.json', '.csv'
+        }
+    
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        reraise=True
+    )
+    async def extract_text(self, file_path: str) -> Optional[str]:
+        """
+        Extract text from a file based on its extension
+        
+        Args:
+            file_path: Path to the file
+            
+        Returns:
+            Extracted text content or None
+        """
+        path = Path(file_path)
+        
+        if not path.exists():
+            logger.error(f"File not found: {file_path}")
+            return None
+        
+        extension = path.suffix.lower()
+        
+        if extension not in self.supported_extensions:
+            logger.warning(f"Unsupported file type: {extension}")
+            return None
+        
+        try:
+            if extension in ['.txt', '.md', '.rst']:
+                return await self._extract_text_file(file_path)
+            elif extension == '.pdf':
+                return await self._extract_pdf(file_path)
+            elif extension in ['.docx', '.doc']:
+                return await self._extract_docx(file_path)
+            elif extension in ['.html', '.htm']:
+                return await self._extract_html(file_path)
+            elif extension == '.json':
+                return await self._extract_json(file_path)
+            elif extension == '.csv':
+                return await self._extract_csv(file_path)
+            else:
+                logger.warning(f"No extractor for extension: {extension}")
+                return None
+                
+        except Exception as e:
+            logger.error(f"Error extracting text from {file_path}: {e}")
+            raise
+    
+    async def _extract_text_file(self, file_path: str) -> str:
+        """Extract text from plain text files"""
+        with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+            return f.read()
+    
+    async def _extract_pdf(self, file_path: str) -> str:
+        """Extract text from PDF files using pypdf"""
+        try:
+            from pypdf import PdfReader
+            
+            reader = PdfReader(file_path)
+            text_parts = []
+            
+            for page_num, page in enumerate(reader.pages):
+                text = page.extract_text()
+                if text.strip():
+                    text_parts.append(f"[Page {page_num + 1}]\n{text}")
+            
+            return "\n\n".join(text_parts)
+            
+        except ImportError:
+            logger.error("pypdf not installed. Install with: pip install pypdf")
+            return ""
+        except Exception as e:
+            logger.error(f"Error extracting PDF: {e}")
+            raise
+    
+    async def _extract_docx(self, file_path: str) -> str:
+        """Extract text from DOCX files"""
+        try:
+            from docx import Document
+            
+            doc = Document(file_path)
+            text_parts = []
+            
+            for paragraph in doc.paragraphs:
+                if paragraph.text.strip():
+                    text_parts.append(paragraph.text)
+            
+            # Also extract from tables
+            for table in doc.tables:
+                for row in table.rows:
+                    for cell in row.cells:
+                        if cell.text.strip():
+                            text_parts.append(cell.text)
+            
+            return "\n\n".join(text_parts)
+            
+        except ImportError:
+            logger.error("python-docx not installed. Install with: pip install python-docx")
+            return ""
+        except Exception as e:
+            logger.error(f"Error extracting DOCX: {e}")
+            raise
+    
+    async def _extract_html(self, file_path: str) -> str:
+        """Extract text from HTML files"""
+        try:
+            from bs4 import BeautifulSoup
+            
+            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+                soup = BeautifulSoup(f.read(), 'html.parser')
+            
+            # Remove script and style elements
+            for script in soup(["script", "style"]):
+                script.decompose()
+            
+            # Get text
+            text = soup.get_text()
+            
+            # Clean up whitespace
+            lines = (line.strip() for line in text.splitlines())
+            chunks = (phrase.strip() for line in lines for phrase in line.split("  "))
+            text = '\n'.join(chunk for chunk in chunks if chunk)
+            
+            return text
+            
+        except ImportError:
+            logger.error("beautifulsoup4 not installed. Install with: pip install beautifulsoup4")
+            return ""
+        except Exception as e:
+            logger.error(f"Error extracting HTML: {e}")
+            raise
+    
+    async def _extract_json(self, file_path: str) -> str:
+        """Extract text from JSON files"""
+        import json
+        
+        with open(file_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        
+        # Convert JSON to formatted string
+        return json.dumps(data, indent=2)
+    
+    async def _extract_csv(self, file_path: str) -> str:
+        """Extract text from CSV files"""
+        import csv
+        
+        text_parts = []
+        with open(file_path, 'r', encoding='utf-8') as f:
+            reader = csv.reader(f)
+            for row in reader:
+                text_parts.append(", ".join(row))
+        
+        return "\n".join(text_parts)
+</file>
+
+<file path="services/rag-agent-service/Dockerfile">
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv
+RUN pip install uv
+
+COPY pyproject.toml ./
+COPY src/ ./src/
+
+RUN uv pip install --system -e .
+
+EXPOSE 8000
+
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+</file>
+
+<file path="services/rag-agent-service/pyproject.toml">
+[project]
+name = "rag-agent-service"
+version = "0.1.0"
+description = "RAG agent service with LangChain for agentic RAG system"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.109.0",
+    "uvicorn[standard]>=0.27.0",
+    "faststream[nats]>=0.5.0",
+    "pydantic>=2.5.0",
+    "pydantic-settings>=2.1.0",
+    "langchain>=0.1.0",
+    "langchain-community>=0.0.20",
+    "qdrant-client>=1.7.0",
+    "httpx>=0.26.0",
+    "tenacity>=8.2.0",
+    "numpy>=1.26.0",
+    "pyyaml>=6.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "black>=23.12.0",
+    "ruff>=0.1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+</file>
+
+<file path="services/rag-agent-service/src/__init__.py">
+"""
+RAG Agent Service Package
+"""
+</file>
+
+<file path="services/rag-agent-service/src/agents/__init__.py">
+"""Agent implementations."""
+</file>
+
+<file path="services/rag-agent-service/src/agents/file_organizer_agent.py">
+"""
+File Organizer Agent - Organizes files based on content analysis using RAG
+"""
+import logging
+import os
+import shutil
+from pathlib import Path
+from typing import List, TYPE_CHECKING
+
+from tenacity import retry, stop_after_attempt, wait_exponential
+
+from ..schemas import FileOrganizationResponse, FileOperation
+from ..utils.prompt_loader import prompt_loader
+from .rag_agent import RAGAgent
+
+if TYPE_CHECKING:
+    from ..services.llm_service import LLMService
+
+logger = logging.getLogger(__name__)
+
+ALLOWED_CATEGORIES = frozenset({
+    "financial", "reports", "contracts", "correspondence",
+    "technical", "presentations", "general",
+})
+
+
+class FileOrganizerAgent:
+    """Agent for organizing files based on content analysis"""
+
+    def __init__(
+        self,
+        rag_agent: RAGAgent,
+        base_path: str,
+        llm_service: "LLMService",
+    ):
+        """
+        Initialize the File Organizer Agent
+
+        Args:
+            rag_agent: RAG agent for content analysis
+            base_path: Base path for file operations
+            llm_service: LLM service for organizer prompt (category determination)
+        """
+        self.rag_agent = rag_agent
+        self.base_path = Path(base_path)
+        self.llm_service = llm_service
+
+        logger.info(
+            "File Organizer Agent initialized with base path: %s", base_path
+        )
+    
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        reraise=True
+    )
+    async def organize_files(
+        self,
+        source_path: str,
+        strategy: str = "content-based",
+        dry_run: bool = True
+    ) -> FileOrganizationResponse:
+        """
+        Organize files in a directory based on the specified strategy
+        
+        Args:
+            source_path: Path to the source directory
+            strategy: Organization strategy (content-based, date-based, type-based)
+            dry_run: If True, only simulate the organization
+            
+        Returns:
+            FileOrganizationResponse with operations performed
+        """
+        try:
+            source = Path(source_path)
+            
+            if not source.exists():
+                raise ValueError(f"Source path does not exist: {source_path}")
+            
+            if not source.is_dir():
+                raise ValueError(f"Source path is not a directory: {source_path}")
+            
+            logger.info(f"Organizing files in {source_path} using {strategy} strategy")
+            
+            # Get list of files
+            files = self._get_files(source)
+            
+            if not files:
+                logger.warning(f"No files found in {source_path}")
+                return FileOrganizationResponse(
+                    source_path=source_path,
+                    strategy=strategy,
+                    operations=[],
+                    total_files=0,
+                    dry_run=dry_run,
+                    success=True
+                )
+            
+            # Determine operations based on strategy
+            if strategy == "content-based":
+                operations = await self._organize_by_content(files)
+            elif strategy == "date-based":
+                operations = self._organize_by_date(files)
+            elif strategy == "type-based":
+                operations = self._organize_by_type(files)
+            else:
+                raise ValueError(f"Unknown strategy: {strategy}")
+            
+            # Execute operations if not dry run
+            if not dry_run:
+                self._execute_operations(operations)
+            
+            return FileOrganizationResponse(
+                source_path=source_path,
+                strategy=strategy,
+                operations=operations,
+                total_files=len(files),
+                dry_run=dry_run,
+                success=True
+            )
+            
+        except Exception as e:
+            logger.error(f"Error organizing files: {e}", exc_info=True)
+            return FileOrganizationResponse(
+                source_path=source_path,
+                strategy=strategy,
+                operations=[],
+                total_files=0,
+                dry_run=dry_run,
+                success=False,
+                error=str(e)
+            )
+    
+    def _get_files(self, directory: Path) -> List[Path]:
+        """Get all files in a directory (non-recursive)"""
+        files = []
+        for item in directory.iterdir():
+            if item.is_file() and not item.name.startswith('.'):
+                files.append(item)
+        return files
+    
+    async def _organize_by_content(self, files: List[Path]) -> List[FileOperation]:
+        """Organize files based on content analysis using RAG"""
+        operations = []
+        
+        for file_path in files:
+            try:
+                # Analyze file content using RAG
+                query = f"What is the main topic and category of the file: {file_path.name}?"
+                response = await self.rag_agent.query(query, top_k=1)
+                
+                # Determine category via LLM (organizer.yaml) or keyword fallback
+                category = await self._determine_category_with_llm(
+                    file_path.name, response.answer
+                )
+                destination = self._get_destination_path(file_path, category)
+                
+                operation = FileOperation(
+                    source=str(file_path),
+                    destination=str(destination),
+                    operation="move",
+                    reason=response.answer[:200]  # Truncate reason
+                )
+                operations.append(operation)
+                
+            except Exception as e:
+                logger.error(f"Error analyzing file {file_path}: {e}")
+                continue
+        
+        return operations
+    
+    def _organize_by_date(self, files: List[Path]) -> List[FileOperation]:
+        """Organize files by modification date"""
+        operations = []
+        
+        for file_path in files:
+            try:
+                # Get file modification time
+                mtime = os.path.getmtime(file_path)
+                from datetime import datetime
+                date = datetime.fromtimestamp(mtime)
+                
+                # Create destination path based on date
+                year_month = date.strftime("%Y-%m")
+                destination = self.base_path / "organized" / year_month / file_path.name
+                
+                operation = FileOperation(
+                    source=str(file_path),
+                    destination=str(destination),
+                    operation="move",
+                    reason=f"File modified in {year_month}"
+                )
+                operations.append(operation)
+                
+            except Exception as e:
+                logger.error(f"Error processing file {file_path}: {e}")
+                continue
+        
+        return operations
+    
+    def _organize_by_type(self, files: List[Path]) -> List[FileOperation]:
+        """Organize files by file type/extension"""
+        operations = []
+        
+        for file_path in files:
+            try:
+                # Get file extension
+                extension = file_path.suffix.lower() or "no_extension"
+                
+                # Create destination path based on type
+                destination = self.base_path / "organized" / extension[1:] / file_path.name
+                
+                operation = FileOperation(
+                    source=str(file_path),
+                    destination=str(destination),
+                    operation="move",
+                    reason=f"File type: {extension}"
+                )
+                operations.append(operation)
+                
+            except Exception as e:
+                logger.error(f"Error processing file {file_path}: {e}")
+                continue
+        
+        return operations
+
+    async def _determine_category_with_llm(
+        self, filename: str, analysis: str
+    ) -> str:
+        """Use organizer.yaml + LLM to determine file category."""
+        try:
+            prompt_template = prompt_loader.load(
+                "agents", "organizer"
+            )
+            messages = prompt_template.format_messages(
+                filename=filename, analysis=analysis
+            )
+            llm = self.llm_service.get_langchain_llm()
+            response = await llm.ainvoke(messages)
+            raw = (response.content or "").strip().lower()
+            # Map to allowed category: first word or first line
+            first_token = raw.split()[0] if raw else ""
+            if first_token in ALLOWED_CATEGORIES:
+                return first_token
+            for cat in ALLOWED_CATEGORIES:
+                if cat in raw:
+                    return cat
+        except Exception as e:
+            logger.warning("LLM category determination failed: %s", e)
+        return self._extract_category(analysis)
+
+    def _extract_category(self, analysis: str) -> str:
+        """Extract category from analysis text"""
+        # Simple keyword-based extraction
+        analysis_lower = analysis.lower()
+        
+        categories = {
+            "financial": ["financial", "budget", "invoice", "payment", "tax"],
+            "reports": ["report", "analysis", "summary", "findings"],
+            "contracts": ["contract", "agreement", "legal", "terms"],
+            "correspondence": ["email", "letter", "memo", "correspondence"],
+            "technical": ["technical", "specification", "documentation", "manual"],
+            "presentations": ["presentation", "slides", "deck"],
+        }
+        
+        for category, keywords in categories.items():
+            if any(keyword in analysis_lower for keyword in keywords):
+                return category
+        
+        return "general"
+    
+    def _get_destination_path(self, file_path: Path, category: str) -> Path:
+        """Get destination path for a file based on category"""
+        return self.base_path / "organized" / category / file_path.name
+    
+    def _execute_operations(self, operations: List[FileOperation]):
+        """Execute file operations"""
+        for operation in operations:
+            try:
+                source = Path(operation.source)
+                destination = Path(operation.destination)
+                
+                # Create destination directory if it doesn't exist
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                
+                if operation.operation == "move":
+                    shutil.move(str(source), str(destination))
+                    logger.info(f"Moved {source} to {destination}")
+                elif operation.operation == "copy":
+                    shutil.copy2(str(source), str(destination))
+                    logger.info(f"Copied {source} to {destination}")
+                elif operation.operation == "delete":
+                    source.unlink()
+                    logger.info(f"Deleted {source}")
+                
+            except Exception as e:
+                logger.error(f"Error executing operation {operation.operation} on {operation.source}: {e}")
+</file>
+
+<file path="services/rag-agent-service/src/agents/rag_agent.py">
+"""
+RAG Agent - Implements RAG using LangChain
+"""
+import logging
+from typing import Optional, Dict, Any, List
+
+from langchain.agents import AgentExecutor, create_react_agent
+from langchain.tools import Tool
+from tenacity import retry, stop_after_attempt, wait_exponential
+
+from ..schemas import QueryResponse, RetrievedDocument
+from ..services.retrieval_service import RetrievalService
+from ..services.llm_service import LLMService
+from ..utils.prompt_loader import prompt_loader
+
+logger = logging.getLogger(__name__)
+
+
+class RAGAgent:
+    """RAG Agent using LangChain for retrieval-augmented generation"""
+    
+    def __init__(
+        self,
+        retrieval_service: RetrievalService,
+        llm_service: LLMService
+    ):
+        """
+        Initialize the RAG Agent
+        
+        Args:
+            retrieval_service: Service for document retrieval
+            llm_service: Service for LLM interactions
+        """
+        self.retrieval_service = retrieval_service
+        self.llm_service = llm_service
+        self.agent_executor = self._create_agent()
+        
+        logger.info("RAG Agent initialized")
+    
+    def _create_agent(self) -> AgentExecutor:
+        """Create the LangChain agent with RAG tools"""
+        
+        # Define RAG tool
+        rag_tool = Tool(
+            name="DocumentRetrieval",
+            func=self._retrieve_documents_sync,
+            description=(
+                "Retrieves relevant documents from the knowledge base. "
+                "Use this tool when you need to find information from ingested documents. "
+                "Input should be a search query."
+            )
+        )
+        
+        # Define analysis tool
+        analysis_tool = Tool(
+            name="DocumentAnalysis",
+            func=self._analyze_document_sync,
+            description=(
+                "Analyzes the content of a document in depth. "
+                "Use this when you need detailed insights about a specific document. "
+                "Input should be the document path or identifier."
+            )
+        )
+        
+        tools = [rag_tool, analysis_tool]
+
+        # Load ReAct prompt from src/prompts/agents/react.yaml (ChatPromptTemplate)
+        prompt = prompt_loader.load("agents", "react")
+        
+        # Create the agent
+        llm = self.llm_service.get_langchain_llm()
+        agent = create_react_agent(llm, tools, prompt)
+        
+        # Create executor
+        agent_executor = AgentExecutor(
+            agent=agent,
+            tools=tools,
+            verbose=True,
+            max_iterations=5,
+            handle_parsing_errors=True
+        )
+        
+        return agent_executor
+    
+    def _retrieve_documents_sync(self, query: str) -> str:
+        """Synchronous wrapper for document retrieval"""
+        import asyncio
+        
+        try:
+            loop = asyncio.get_event_loop()
+        except RuntimeError:
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+        
+        results = loop.run_until_complete(
+            self.retrieval_service.retrieve(query, top_k=5)
+        )
+        
+        # Format results
+        formatted = []
+        for i, doc in enumerate(results, 1):
+            formatted.append(
+                f"Document {i} (score: {doc['score']:.2f}):\n"
+                f"Source: {doc['metadata'].get('source', 'unknown')}\n"
+                f"Content: {doc['text'][:500]}...\n"
+            )
+        
+        return "\n\n".join(formatted) if formatted else "No relevant documents found."
+    
+    def _analyze_document_sync(self, document_id: str) -> str:
+        """Synchronous wrapper for document analysis"""
+        import asyncio
+        
+        try:
+            loop = asyncio.get_event_loop()
+        except RuntimeError:
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+        
+        analysis = loop.run_until_complete(
+            self._analyze_document(document_id)
+        )
+        
+        return analysis
+    
+    async def _analyze_document(self, document_id: str) -> str:
+        """Analyze a specific document"""
+        try:
+            # Retrieve the document
+            results = await self.retrieval_service.retrieve(document_id, top_k=1)
+            
+            if not results:
+                return f"Document '{document_id}' not found."
+            
+            doc = results[0]
+            source = doc["metadata"].get("source", "unknown")
+            content = doc["text"]
+
+            prompt_template = prompt_loader.load(
+                "agents", "document_analysis"
+            )
+            messages = prompt_template.format_messages(
+                source=source, content=content
+            )
+            llm = self.llm_service.get_langchain_llm()
+            response = await llm.ainvoke(messages)
+            return (response.content or "").strip()
+            
+        except Exception as e:
+            logger.error(f"Error analyzing document: {e}")
+            return f"Error analyzing document: {str(e)}"
+    
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        reraise=True
+    )
+    async def query(
+        self,
+        query: str,
+        top_k: int = 5,
+        filters: Optional[Dict[str, Any]] = None
+    ) -> QueryResponse:
+        """
+        Query the RAG system
+        
+        Args:
+            query: The query string
+            top_k: Number of documents to retrieve
+            filters: Optional filters for retrieval
+            
+        Returns:
+            QueryResponse with answer and retrieved documents
+        """
+        try:
+            logger.info(f"Processing RAG query: {query[:50]}...")
+
+            # 1. Query rewriting: optimize user query for vector search
+            llm = self.llm_service.get_langchain_llm()
+            try:
+                rewrite_prompt = prompt_loader.load(
+                    "rag", "query_rewrite"
+                )
+                rewrite_msgs = rewrite_prompt.format_messages(query=query)
+                rewrite_response = await llm.ainvoke(rewrite_msgs)
+                optimized_query = (rewrite_response.content or "").strip()
+                if not optimized_query:
+                    optimized_query = query
+            except Exception as e:
+                logger.warning("Query rewrite failed, using original: %s", e)
+                optimized_query = query
+
+            # 2. Retrieve with optimized query
+            retrieved_docs = await self.retrieval_service.retrieve(
+                query=optimized_query,
+                top_k=top_k,
+                filters=filters
+            )
+
+            # 3. Build context and generate answer (answer refers to original query)
+            context = self._build_context(retrieved_docs)
+            answer = await self._generate_answer(query, context)
+            
+            # Calculate confidence (simple heuristic based on retrieval scores)
+            confidence = self._calculate_confidence(retrieved_docs)
+            
+            # Format retrieved documents
+            formatted_docs = [
+                RetrievedDocument(
+                    text=doc['text'],
+                    score=doc['score'],
+                    metadata=doc['metadata'],
+                    source=doc['metadata'].get('source', 'unknown')
+                )
+                for doc in retrieved_docs
+            ]
+            
+            return QueryResponse(
+                query=query,
+                answer=answer,
+                retrieved_documents=formatted_docs,
+                confidence=confidence
+            )
+            
+        except Exception as e:
+            logger.error(f"Error in RAG query: {e}", exc_info=True)
+            raise
+    
+    def _build_context(self, documents: List[Dict[str, Any]]) -> str:
+        """Build context string from retrieved documents"""
+        context_parts = []
+        
+        for i, doc in enumerate(documents, 1):
+            source = doc['metadata'].get('source', 'unknown')
+            context_parts.append(
+                f"[Document {i} - Source: {source}]\n{doc['text']}\n"
+            )
+        
+        return "\n".join(context_parts)
+    
+    async def _generate_answer(self, query: str, context: str) -> str:
+        """Generate answer using LLM with retrieved context."""
+        prompt_template = prompt_loader.load("rag", "answer")
+        messages = prompt_template.format_messages(
+            context=context, query=query
+        )
+        llm = self.llm_service.get_langchain_llm()
+        response = await llm.ainvoke(messages)
+        return (response.content or "").strip()
+    
+    def _calculate_confidence(self, documents: List[Dict[str, Any]]) -> float:
+        """Calculate confidence score based on retrieval results"""
+        if not documents:
+            return 0.0
+        
+        # Simple heuristic: average of top 3 scores
+        top_scores = [doc['score'] for doc in documents[:3]]
+        return sum(top_scores) / len(top_scores) if top_scores else 0.0
+</file>
+
+<file path="services/rag-agent-service/src/clients/__init__.py">
+"""External service clients."""
+</file>
+
+<file path="services/rag-agent-service/src/clients/qdrant_client.py">
+"""
+Qdrant Client Wrapper for RAG Agent Service
+"""
+import logging
+from typing import List, Optional
+from qdrant_client import QdrantClient, models
+from tenacity import retry, stop_after_attempt, wait_exponential
+
+logger = logging.getLogger(__name__)
+
+
+class QdrantClientWrapper:
+    """Wrapper for Qdrant vector database operations"""
+    
+    def __init__(self, url: str, collection_name: str):
+        self.url = url
+        self.collection_name = collection_name
+        self.client = QdrantClient(url=url)
+        logger.info(f"Initialized Qdrant client for collection: {collection_name}")
+    
+    async def initialize(self):
+        """Check if collection exists"""
+        try:
+            collections = self.client.get_collections().collections
+            collection_exists = any(col.name == self.collection_name for col in collections)
+            
+            if not collection_exists:
+                logger.warning(f"Collection {self.collection_name} does not exist")
+            else:
+                logger.info(f"Collection {self.collection_name} is available")
+        except Exception as e:
+            logger.error(f"Error checking collection: {e}")
+            raise
+    
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        reraise=True
+    )
+    async def search(
+        self,
+        query_vector: List[float],
+        limit: int = 5,
+        filter_conditions: Optional[dict] = None
+    ) -> List[models.ScoredPoint]:
+        """Search for similar documents"""
+        try:
+            results = self.client.search(
+                collection_name=self.collection_name,
+                query_vector=query_vector,
+                limit=limit,
+                query_filter=filter_conditions
+            )
+            logger.info(f"Search returned {len(results)} results")
+            return results
+        except Exception as e:
+            logger.error(f"Error searching documents: {e}")
+            raise
+    
+    async def get_collection_stats(self) -> dict:
+        """Get collection statistics"""
+        try:
+            info = self.client.get_collection(self.collection_name)
+            return {
+                "collection_name": self.collection_name,
+                "vectors_count": info.vectors_count,
+                "points_count": info.points_count,
+                "status": info.status
+            }
+        except Exception as e:
+            logger.error(f"Error getting collection stats: {e}")
+            return {"error": str(e)}
+    
+    async def check_connection(self) -> bool:
+        """Check if Qdrant is reachable"""
+        try:
+            self.client.get_collections()
+            return True
+        except Exception as e:
+            logger.error(f"Qdrant connection check failed: {e}")
+            return False
+</file>
+
+<file path="services/rag-agent-service/src/config.py">
+"""
+Configuration for RAG Agent Service
+"""
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    """Service configuration"""
+    NATS_URL: str = "nats://localhost:4222"
+    QDRANT_URL: str = "http://localhost:6333"
+    VLLM_URL: str = "http://localhost:8000/v1"
+    COLLECTION_NAME: str = "documents"
+    NAS_BASE_PATH: str = "/data/nas"
+    MAX_RETRIES: int = 3
+    LOG_LEVEL: str = "INFO"
+    TEMPERATURE: float = 0.7
+    MAX_TOKENS: int = 2048
+    
+    class Config:
+        env_file = ".env"
+        case_sensitive = True
+
+
+settings = Settings()
+</file>
+
+<file path="services/rag-agent-service/src/main.py">
+"""
+RAG Agent Service - Implements RAG retrieval and agentic file organization
+"""
+import logging
+from contextlib import asynccontextmanager
+from typing import Optional
+
+from fastapi import FastAPI
+from faststream.nats import NatsBroker
+
+from .config import settings
+from .schemas import QueryRequest
+from .agents.rag_agent import RAGAgent
+from .agents.file_organizer_agent import FileOrganizerAgent
+from .services.retrieval_service import RetrievalService
+from .services.llm_service import LLMService
+from .clients.qdrant_client import QdrantClientWrapper
+from .routers import query as query_router
+from .routers import organization as organization_router
+from .routers import health as health_router
+
+logging.basicConfig(
+    level=getattr(logging, settings.LOG_LEVEL),
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+broker = NatsBroker(settings.NATS_URL)
+qdrant_client = QdrantClientWrapper(
+    url=settings.QDRANT_URL,
+    collection_name=settings.COLLECTION_NAME,
+)
+llm_service = LLMService(vllm_url=settings.VLLM_URL)
+retrieval_service = RetrievalService(
+    qdrant_client=qdrant_client,
+    llm_service=llm_service,
+)
+
+rag_agent: Optional[RAGAgent] = None
+file_organizer_agent: Optional[FileOrganizerAgent] = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Lifecycle manager for the application."""
+    global rag_agent, file_organizer_agent
+
+    logger.info("Starting RAG Agent Service")
+    await broker.start()
+    await qdrant_client.initialize()
+
+    rag_agent = RAGAgent(
+        retrieval_service=retrieval_service,
+        llm_service=llm_service,
+    )
+    file_organizer_agent = FileOrganizerAgent(
+        rag_agent=rag_agent,
+        base_path=settings.NAS_BASE_PATH,
+        llm_service=llm_service,
+    )
+
+    app.state.qdrant_client = qdrant_client
+    app.state.llm_service = llm_service
+    app.state.rag_agent = rag_agent
+    app.state.file_organizer_agent = file_organizer_agent
+
+    logger.info("RAG Agent Service started successfully")
+    yield
+
+    logger.info("Shutting down RAG Agent Service")
+    await broker.close()
+    logger.info("RAG Agent Service stopped")
+
+
+app = FastAPI(
+    title="RAG Agent Service",
+    description="RAG retrieval and agentic file organization service",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+app.include_router(health_router.router)
+app.include_router(query_router.router)
+app.include_router(organization_router.router)
+
+
+# NATS subscriber: must run in main and use global rag_agent (set in lifespan)
+@broker.subscriber("query.request")
+async def handle_query_request(message: str):
+    """Handle query requests from NATS."""
+    try:
+        req = QueryRequest.model_validate_json(message)
+        if rag_agent is None:
+            await broker.publish('{"error": "RAG Agent not initialized"}', subject="query.error")
+            return
+        response = await rag_agent.query(
+            query=req.query,
+            top_k=req.top_k,
+            filters=req.filters,
+        )
+        await broker.publish(response.model_dump_json(), subject="query.response")
+    except Exception as e:
+        logger.error("Error handling query request: %s", e, exc_info=True)
+        await broker.publish(f'{{"error": "{str(e)}"}}', subject="query.error")
+
+
+</think>
+Broker in app.state legen und im Organization-Router nach erfolgreicher Organisation das Event veröffentlichen. Zuvor den fehlerhaften Hook entfernen.
+<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>
+StrReplace
+</file>
+
+<file path="services/rag-agent-service/src/routers/__init__.py">
+"""API routers for RAG agent service."""
+</file>
+
+<file path="services/rag-agent-service/src/schemas.py">
+"""
+Schemas for RAG Agent Service
+"""
+from typing import Optional, List, Dict, Any
+from pydantic import BaseModel, Field
+
+
+class QueryRequest(BaseModel):
+    """Request to query the RAG system"""
+    query: str = Field(..., description="The query text")
+    top_k: int = Field(default=5, description="Number of documents to retrieve")
+    filters: Optional[Dict[str, Any]] = Field(default=None, description="Optional filters")
+    
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "query": "What are the main findings in the Q3 report?",
+                "top_k": 5,
+                "filters": None
+            }
+        }
+
+
+class RetrievedDocument(BaseModel):
+    """A retrieved document with score"""
+    text: str
+    score: float
+    metadata: Dict[str, Any]
+    source: str
+
+
+class QueryResponse(BaseModel):
+    """Response from a RAG query"""
+    query: str
+    answer: str
+    retrieved_documents: List[RetrievedDocument]
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "query": "What are the main findings?",
+                "answer": "The main findings include...",
+                "retrieved_documents": [
+                    {
+                        "text": "Sample text from document",
+                        "score": 0.95,
+                        "metadata": {"source": "report.pdf"},
+                        "source": "/data/nas/report.pdf"
+                    }
+                ],
+                "confidence": 0.85
+            }
+        }
+
+
+class FileOrganizationRequest(BaseModel):
+    """Request to organize files"""
+    source_path: str = Field(..., description="Path to source directory")
+    strategy: str = Field(
+        default="content-based",
+        description="Organization strategy: content-based, date-based, type-based"
+    )
+    dry_run: bool = Field(default=True, description="If True, only simulate the organization")
+    
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "source_path": "/data/nas/unsorted",
+                "strategy": "content-based",
+                "dry_run": True
+            }
+        }
+
+
+class FileOperation(BaseModel):
+    """A file operation to be performed"""
+    source: str
+    destination: str
+    operation: str = Field(description="move, copy, or delete")
+    reason: str = Field(description="Explanation for this operation")
+
+
+class FileOrganizationResponse(BaseModel):
+    """Response from file organization"""
+    source_path: str
+    strategy: str
+    operations: List[FileOperation]
+    total_files: int
+    dry_run: bool
+    success: bool
+    error: Optional[str] = None
+    
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "source_path": "/data/nas/unsorted",
+                "strategy": "content-based",
+                "operations": [
+                    {
+                        "source": "/data/nas/unsorted/report.pdf",
+                        "destination": "/data/nas/reports/q3_report.pdf",
+                        "operation": "move",
+                        "reason": "Document contains Q3 financial data"
+                    }
+                ],
+                "total_files": 1,
+                "dry_run": True,
+                "success": True,
+                "error": None
+            }
+        }
+</file>
+
+<file path="services/rag-agent-service/src/schemas/__init__.py">
+"""Pydantic schemas for RAG agent service."""
+</file>
+
+<file path="services/rag-agent-service/src/services/__init__.py">
+"""Business logic services."""
+</file>
+
+<file path="services/rag-agent-service/src/services/llm_service.py">
+"""
+LLM Service - Handles interactions with the vLLM model
+"""
+import logging
+from typing import List, Optional
+import httpx
+from langchain_community.llms import VLLMOpenAI
+from tenacity import retry, stop_after_attempt, wait_exponential
+
+from ..config import settings
+
+logger = logging.getLogger(__name__)
+
+
+class LLMService:
+    """Service for LLM interactions via vLLM"""
+    
+    def __init__(self, vllm_url: str):
+        """
+        Initialize the LLM service
+        
+        Args:
+            vllm_url: URL of the vLLM server
+        """
+        self.vllm_url = vllm_url
+        self.client = httpx.AsyncClient(timeout=120.0)
+        self.model_name = "Qwen/Qwen2.5-7B-Instruct-AWQ"
+        
+        logger.info(f"LLM Service initialized with vLLM at {vllm_url}")
+    
+    def get_langchain_llm(self):
+        """Get a LangChain-compatible LLM instance"""
+        return VLLMOpenAI(
+            openai_api_key="EMPTY",
+            openai_api_base=self.vllm_url,
+            model_name=self.model_name,
+            temperature=settings.TEMPERATURE,
+            max_tokens=settings.MAX_TOKENS
+        )
+    
+    @retry(
+        stop=stop_after_attempt(settings.MAX_RETRIES),
+        wait=wait_exponential(multiplier=1, min=2, max=30),
+        reraise=True
+    )
+    async def generate(
+        self,
+        prompt: str,
+        temperature: Optional[float] = None,
+        max_tokens: Optional[int] = None
+    ) -> str:
+        """
+        Generate text completion
+        
+        Args:
+            prompt: The input prompt
+            temperature: Sampling temperature
+            max_tokens: Maximum tokens to generate
+            
+        Returns:
+            Generated text
+        """
+        try:
+            response = await self.client.post(
+                f"{self.vllm_url}/completions",
+                json={
+                    "model": self.model_name,
+                    "prompt": prompt,
+                    "temperature": temperature or settings.TEMPERATURE,
+                    "max_tokens": max_tokens or settings.MAX_TOKENS,
+                    "stream": False
+                }
+            )
+            response.raise_for_status()
+            
+            result = response.json()
+            generated_text = result['choices'][0]['text']
+            
+            return generated_text.strip()
+            
+        except Exception as e:
+            logger.error(f"Error generating text: {e}")
+            raise
+    
+    async def generate_embedding(self, text: str) -> List[float]:
+        """
+        Generate embedding for text
+        
+        Note: This is a simplified implementation. For production,
+        use a dedicated embedding model or service.
+        
+        Args:
+            text: Input text
+            
+        Returns:
+            Embedding vector
+        """
+        import hashlib
+        import numpy as np
+        
+        # Placeholder implementation
+        # In production, use actual embeddings from the model or a dedicated service
+        hash_obj = hashlib.sha256(text.encode())
+        hash_bytes = hash_obj.digest()
+        
+        np.random.seed(int.from_bytes(hash_bytes[:4], byteorder='big') % (2**32))
+        embedding = np.random.randn(4096)
+        embedding = embedding / np.linalg.norm(embedding)
+        
+        return embedding.tolist()
+    
+    async def check_connection(self) -> bool:
+        """Check if vLLM server is reachable"""
+        try:
+            response = await self.client.get(f"{self.vllm_url.replace('/v1', '')}/health")
+            return response.status_code == 200
+        except Exception as e:
+            logger.error(f"vLLM connection check failed: {e}")
+            return False
+    
+    async def close(self):
+        """Close the HTTP client"""
+        await self.client.aclose()
+</file>
+
+<file path="services/rag-agent-service/src/services/retrieval_service.py">
+"""
+Retrieval Service - Handles document retrieval from Qdrant
+"""
+import logging
+from typing import List, Dict, Any, Optional
+
+from tenacity import retry, stop_after_attempt, wait_exponential
+
+logger = logging.getLogger(__name__)
+
+
+class RetrievalService:
+    """Service for retrieving relevant documents from the vector database"""
+    
+    def __init__(self, qdrant_client, llm_service):
+        """
+        Initialize the retrieval service
+        
+        Args:
+            qdrant_client: Qdrant client wrapper
+            llm_service: LLM service for generating query embeddings
+        """
+        self.qdrant_client = qdrant_client
+        self.llm_service = llm_service
+        
+        logger.info("Retrieval Service initialized")
+    
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        reraise=True
+    )
+    async def retrieve(
+        self,
+        query: str,
+        top_k: int = 5,
+        filters: Optional[Dict[str, Any]] = None
+    ) -> List[Dict[str, Any]]:
+        """
+        Retrieve relevant documents for a query
+        
+        Args:
+            query: The search query
+            top_k: Number of documents to retrieve
+            filters: Optional filters for retrieval
+            
+        Returns:
+            List of retrieved documents with scores and metadata
+        """
+        try:
+            logger.info(f"Retrieving documents for query: {query[:50]}...")
+            
+            # Generate query embedding
+            query_embedding = await self.llm_service.generate_embedding(query)
+            
+            # Search in Qdrant
+            results = await self.qdrant_client.search(
+                query_vector=query_embedding,
+                limit=top_k,
+                filter_conditions=filters
+            )
+            
+            # Format results
+            documents = []
+            for result in results:
+                doc = {
+                    'text': result.payload['text'],
+                    'score': result.score,
+                    'metadata': result.payload.get('metadata', {}),
+                    'id': result.id
+                }
+                documents.append(doc)
+            
+            logger.info(f"Retrieved {len(documents)} documents")
+            return documents
+            
+        except Exception as e:
+            logger.error(f"Error retrieving documents: {e}", exc_info=True)
+            raise
+</file>
+
+<file path="services/task-orchestrator-service/Dockerfile">
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN pip install uv
+
+COPY pyproject.toml ./
+COPY src/ ./src/
+
+RUN uv pip install --system -e .
+
+EXPOSE 8000
+
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+</file>
+
+<file path="services/task-orchestrator-service/pyproject.toml">
+[project]
+name = "task-orchestrator-service"
+version = "0.1.0"
+description = "Task orchestrator for agentic RAG system"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.109.0",
+    "uvicorn[standard]>=0.27.0",
+    "faststream[nats]>=0.5.0",
+    "redis>=5.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "black>=23.12.0",
+    "ruff>=0.1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+</file>
+
+<file path="services/task-orchestrator-service/src/main.py">
+"""
+Task Orchestrator Service - Manages complex multi-step workflows
+"""
+import logging
+import json
+from fastapi import FastAPI
+from faststream.nats import NatsBroker
+import redis.asyncio as aioredis
+from contextlib import asynccontextmanager
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# Initialize components
+import os
+broker = NatsBroker(os.getenv("NATS_URL", "nats://nats:4222"))
+redis_client = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Lifecycle manager"""
+    global redis_client
+    logger.info("Starting Task Orchestrator Service")
+    await broker.start()
+    redis_url = os.getenv("REDIS_URL", "redis://redis:6379")
+    redis_client = await aioredis.from_url(redis_url, decode_responses=True)
+    logger.info("Task Orchestrator Service started")
+    
+    yield
+    
+    logger.info("Shutting down Task Orchestrator Service")
+    await broker.close()
+    await redis_client.close()
+
+
+app = FastAPI(
+    title="Task Orchestrator Service",
+    version="0.1.0",
+    lifespan=lifespan
+)
+
+
+@broker.subscriber("task.create")
+async def handle_task_creation(message: str):
+    """Handle task creation requests"""
+    try:
+        task_data = json.loads(message)
+        task_id = task_data.get("task_id")
+        
+        # Store task state in Redis
+        await redis_client.hset(f"task:{task_id}", mapping={
+            "status": "pending",
+            "data": json.dumps(task_data)
+        })
+        
+        logger.info(f"Created task: {task_id}")
+        
+        # Publish task started event
+        await broker.publish(
+            json.dumps({"task_id": task_id, "status": "started"}),
+            subject="task.started"
+        )
+        
+    except Exception as e:
+        logger.error(f"Error handling task creation: {e}")
+
+
+@app.get("/tasks/{task_id}")
+async def get_task_status(task_id: str):
+    """Get task status"""
+    try:
+        task_data = await redis_client.hgetall(f"task:{task_id}")
+        if not task_data:
+            return {"error": "Task not found"}
+        return task_data
+    except Exception as e:
+        logger.error(f"Error getting task status: {e}")
+        return {"error": str(e)}
+
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {"status": "healthy", "service": "task-orchestrator"}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
+</file>
+
+<file path="services/task-orchestrator-service/src/orchestrators/__init__.py">
+"""Orchestrator logic for multi-step tasks."""
+</file>
+
+<file path="services/task-orchestrator-service/src/state_manager.py">
+"""State manager for workflow/task state."""
+
+# TODO: Implement task state persistence
+</file>
+
+<file path="services/task-orchestrator-service/src/workflows/__init__.py">
+"""Workflow definitions."""
+</file>
+
+<file path="docker-compose.yml">
+version: '3.8'
+
+services:
+  # Message Broker - NATS with JetStream
+  nats:
+    image: nats:latest
+    container_name: nats
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    command: "--http_port 8222 --js"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - rag-network
+
+  # Vector Database
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    environment:
+      - QDRANT__SERVICE__GRPC_PORT=6334
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6333/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - rag-network
+
+  # LLM Inference Engine (Qwen2.5-7B-Instruct-AWQ)
+  vllm:
+    image: vllm/vllm-openai:latest
+    container_name: vllm
+    ports:
+      - "8000:8000"
+    volumes:
+      - models-cache:/root/.cache/huggingface
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN:-}
+    command: >
+      --model Qwen/Qwen2.5-7B-Instruct-AWQ
+      --quantization awq
+      --dtype auto
+      --max-model-len 3072
+      --gpu-memory-utilization 0.4
+      --kv-cache-dtype fp8
+      --port 8000
+      --trust-remote-code
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - rag-network
+
+  # Docling Server for Document Processing
+  docling:
+    image: ds4sd/docling-serve:latest
+    container_name: docling
+    ports:
+      - "5000:5000"
+    environment:
+      - DOCLING_WORKERS=2
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - rag-network
+
+  # Embedding Service (vLLM with --task embed, OpenAI-compatible /v1/embeddings)
+  embedding-service:
+    image: vllm/vllm-openai:latest
+    container_name: embedding-service
+    ports:
+      - "8004:8000"
+    volumes:
+      - models-cache:/root/.cache/huggingface
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN:-}
+    command: >
+      --model intfloat/e5-mistral-7b-instruct
+      --task embed
+      --gpu-memory-utilization 0.3
+      --max-model-len 4096
+      --port 8000
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - rag-network
+
+  # Model Manager (GPU memory coordination)
+  model-manager:
+    build:
+      context: ./services/model-manager-service
+      dockerfile: Dockerfile
+    container_name: model-manager
+    ports:
+      - "8100:8000"
+    environment:
+      - MAX_VRAM_MB=12288
+      - LLM_PERSISTENT=true
+      - LOG_LEVEL=INFO
+    networks:
+      - rag-network
+
+  # Redis for state management
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - rag-network
+
+  # File Monitor Service
+  file-monitor:
+    build:
+      context: ./services/file-monitor-service
+      dockerfile: Dockerfile
+    container_name: file-monitor
+    volumes:
+      - ${NAS_PATH:-./data/nas}:/data/nas:ro
+    environment:
+      - NATS_URL=nats://nats:4222
+      - WATCH_PATH=/data/nas
+      - POLL_INTERVAL=60
+      - LOG_LEVEL=INFO
+    depends_on:
+      nats:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # Ingestion Service
+  ingestion-service:
+    build:
+      context: ./services/ingestion-service
+      dockerfile: Dockerfile
+    container_name: ingestion-service
+    ports:
+      - "8001:8000"
+    volumes:
+      - ${NAS_PATH:-./data/nas}:/data/nas:ro
+    environment:
+      - NATS_URL=nats://nats:4222
+      - QDRANT_URL=http://qdrant:6333
+      - DOCLING_URL=http://docling:5000
+      - EMBEDDING_URL=http://embedding-service:8000
+      - COLLECTION_NAME=documents
+      - LOG_LEVEL=INFO
+    depends_on:
+      nats:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      docling:
+        condition: service_healthy
+      embedding-service:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # RAG Agent Service
+  rag-agent:
+    build:
+      context: ./services/rag-agent-service
+      dockerfile: Dockerfile
+    container_name: rag-agent
+    ports:
+      - "8002:8000"
+    volumes:
+      - ${NAS_PATH:-./data/nas}:/data/nas
+    environment:
+      - NATS_URL=nats://nats:4222
+      - QDRANT_URL=http://qdrant:6333
+      - VLLM_URL=http://vllm:8000/v1
+      - EMBEDDING_URL=http://embedding-service:8000
+      - COLLECTION_NAME=documents
+      - MAX_RETRIES=3
+      - LOG_LEVEL=INFO
+    depends_on:
+      nats:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      vllm:
+        condition: service_healthy
+      embedding-service:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # Task Orchestrator Service
+  task-orchestrator:
+    build:
+      context: ./services/task-orchestrator-service
+      dockerfile: Dockerfile
+    container_name: task-orchestrator
+    ports:
+      - "8003:8000"
+    environment:
+      - NATS_URL=nats://nats:4222
+      - REDIS_URL=redis://redis:6379
+      - LOG_LEVEL=INFO
+    depends_on:
+      nats:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    ports:
+      - "8080:8000"
+    volumes:
+      - ${NAS_PATH:-./data/nas}:/data/nas:ro
+      - upload-data:/data/uploads
+    environment:
+      - NATS_URL=nats://nats:4222
+      - INGESTION_SERVICE_URL=http://ingestion-service:8000
+      - RAG_AGENT_URL=http://rag-agent:8000
+      - ORCHESTRATOR_URL=http://task-orchestrator:8000
+      - LOG_LEVEL=INFO
+    depends_on:
+      - nats
+      - ingestion-service
+      - rag-agent
+      - task-orchestrator
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # Frontend (Bun + React)
+  frontend:
+    build:
+      context: ./services/frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - API_GATEWAY_URL=http://api-gateway:8000
+      - NODE_ENV=production
+    depends_on:
+      - api-gateway
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api-gateway
+    networks:
+      - rag-network
+
+networks:
+  rag-network:
+    driver: bridge
+
+volumes:
+  qdrant-data:
+  redis-data:
+  models-cache:
+  upload-data:
+</file>
+
+<file path="pyproject.toml">
+[project]
+name = "agentic-rag-system"
+version = "0.1.0"
+description = "Event-driven agentic RAG system with NAS ingestion and file organization"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = []
+
+[tool.uv.workspace]
+members = [
+    "services/ingestion-service",
+    "services/rag-agent-service",
+    "services/file-monitor-service",
+    "services/task-orchestrator-service",
+    "services/api-gateway",
+    "services/model-manager-service",
+]
+</file>
+
+<file path="services/ingestion-service/src/config.py">
+"""
+Configuration for Ingestion Service
+"""
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    """Service configuration"""
+    NATS_URL: str = "nats://localhost:4222"
+    QDRANT_URL: str = "http://localhost:6333"
+    DOCLING_URL: str = "http://localhost:5000"
+    EMBEDDING_URL: str = "http://localhost:8004"
+    EMBEDDING_MODEL: str = "intfloat/e5-mistral-7b-instruct"
+    COLLECTION_NAME: str = "documents"
+    LOG_LEVEL: str = "INFO"
+    VECTOR_SIZE: int = 4096  # e5-mistral-7b-instruct embedding dimension
+    
+    class Config:
+        env_file = ".env"
+        case_sensitive = True
+
+
+settings = Settings()
+</file>
+
+<file path="services/ingestion-service/src/main.py">
+"""
+Ingestion Service - Processes files using Docling and stores embeddings in Qdrant
+"""
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from faststream.nats import NatsBroker
+
+from .config import settings
+from .schemas import FileDetectedEvent, IngestionResponse
+from .services.docling_processor import DoclingFileProcessor
+from .services.embedding_service import EmbeddingService
+from .services.ingestion_orchestrator import IngestionOrchestrator
+from .clients.qdrant_client import QdrantClientWrapper
+from .routers import ingestion as ingestion_router
+from .routers import health as health_router
+from .routers import chunks as chunks_router
+
+logging.basicConfig(
+    level=getattr(logging, settings.LOG_LEVEL),
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+broker = NatsBroker(settings.NATS_URL)
+docling_processor = DoclingFileProcessor(docling_url=settings.DOCLING_URL)
+embedding_service = EmbeddingService(
+    embedding_url=settings.EMBEDDING_URL,
+    model=settings.EMBEDDING_MODEL,
+)
+qdrant_client = QdrantClientWrapper(
+    url=settings.QDRANT_URL,
+    collection_name=settings.COLLECTION_NAME,
+)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Lifecycle manager for the application."""
+    logger.info("Starting Ingestion Service")
+    await broker.start()
+    await qdrant_client.initialize()
+
+    orchestrator = IngestionOrchestrator(
+        docling_processor=docling_processor,
+        embedding_service=embedding_service,
+        qdrant_client=qdrant_client,
+    )
+    app.state.ingestion = orchestrator
+    app.state.qdrant_client = qdrant_client
+    app.state.docling_processor = docling_processor
+    app.state.embedding_service = embedding_service
+
+    if await docling_processor.check_connection():
+        logger.info("Docling server connected")
+    else:
+        logger.warning("Docling server not reachable")
+
+    if await embedding_service.check_connection():
+        info = await embedding_service.get_info()
+        logger.info("Embedding service connected: %s", info.get("model", "unknown"))
+    else:
+        logger.warning("Embedding service not reachable")
+
+    logger.info("Ingestion Service started successfully")
+    yield
+
+    logger.info("Shutting down Ingestion Service")
+    await broker.close()
+    await docling_processor.close()
+    await embedding_service.close()
+    logger.info("Ingestion Service stopped")
+
+
+app = FastAPI(
+    title="Ingestion Service",
+    description="Processes and ingests documents using Docling and stores in Qdrant",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+app.include_router(health_router.router)
+app.include_router(ingestion_router.router)
+app.include_router(chunks_router.router)
+
+
+@broker.subscriber("file.detected")
+async def handle_file_detected(message: str):
+    """Handle file detected events from NATS."""
+    try:
+        event = FileDetectedEvent.model_validate_json(message)
+        logger.info("Processing file: %s", event.file_name)
+        orchestrator = app.state.ingestion
+        result = await orchestrator.process_file(event.absolute_path)
+        await broker.publish(result.model_dump_json(), subject="file.ingested")
+        logger.info(
+            "Successfully processed file: %s (%d chunks)",
+            event.file_name,
+            result.chunks_created,
+        )
+    except Exception as e:
+        logger.error("Error processing file event: %s", e, exc_info=True)
+        file_name = "unknown"
+        try:
+            ev = FileDetectedEvent.model_validate_json(message)
+            file_name = ev.file_name
+        except Exception:
+            pass
+        await broker.publish(
+            f'{{"error": "{str(e)}", "file": "{file_name}"}}',
+            subject="file.ingestion.error",
+        )
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
+</file>
+
+</files>

@@ -8,10 +8,14 @@ dependencies = []
 
 [tool.uv.workspace]
 members = [
-    "services/agent",
     "services/ingestion-service",
     "services/rag-agent-service",
     "services/file-monitor-service",
     "services/task-orchestrator-service",
     "services/api-gateway",
+    "services/model-manager-service",
 ]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
